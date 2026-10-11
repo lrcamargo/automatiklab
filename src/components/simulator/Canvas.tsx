@@ -88,6 +88,10 @@ export function Canvas(props: CanvasProps) {
     moved: boolean;
   } | null>(null);
   const [panning, setPanning] = useState(false);
+  const [alignmentGuide, setAlignmentGuide] = useState<{
+    axis: "horizontal" | "vertical";
+    position: number;
+  } | null>(null);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
 
@@ -211,7 +215,6 @@ export function Canvas(props: CanvasProps) {
     let nextY = snap((event.clientY - rect.top) / zoom - drag.dy);
     if (moving) {
       const movingPorts = portsForComponent(moving);
-      let closest: { x: number; y: number; distance: number } | null = null;
       let horizontalGuide: { y: number; delta: number } | null = null;
       let verticalGuide: { x: number; delta: number } | null = null;
       for (const other of circuit.components) {
@@ -220,31 +223,31 @@ export function Canvas(props: CanvasProps) {
           for (const targetPort of portsForComponent(other)) {
             const alignedX = other.x + targetPort.x - movingPort.x;
             const alignedY = other.y + targetPort.y - movingPort.y;
-            const distance = Math.hypot(alignedX - nextX, alignedY - nextY);
-            if (distance <= 18 && (!closest || distance < closest.distance)) {
-              closest = { x: alignedX, y: alignedY, distance };
-            }
-
             // Qualquer par de portas pode compartilhar uma guia, mesmo quando
             // uma é lateral e a outra inferior/superior. Assim é possível montar
             // trechos retos mantendo os componentes afastados.
             const yDelta = Math.abs(alignedY - nextY);
-            if (yDelta <= 12 && (!horizontalGuide || yDelta < horizontalGuide.delta)) {
+            if (yDelta <= 18 && (!horizontalGuide || yDelta < horizontalGuide.delta)) {
               horizontalGuide = { y: alignedY, delta: yDelta };
             }
 
             const xDelta = Math.abs(alignedX - nextX);
-            if (xDelta <= 12 && (!verticalGuide || xDelta < verticalGuide.delta)) {
+            if (xDelta <= 18 && (!verticalGuide || xDelta < verticalGuide.delta)) {
               verticalGuide = { x: alignedX, delta: xDelta };
             }
           }
         }
       }
-      if (horizontalGuide) nextY = horizontalGuide.y;
-      if (verticalGuide) nextX = verticalGuide.x;
-      if (closest) {
-        nextX = closest.x;
-        nextY = closest.y;
+      if (verticalGuide && (!horizontalGuide || verticalGuide.delta <= horizontalGuide.delta)) {
+        // Nunca aproxima os componentes: corrige somente a coordenada X.
+        nextX = verticalGuide.x;
+        setAlignmentGuide({ axis: "vertical", position: nextX });
+      } else if (horizontalGuide) {
+        // Mantém a distância livre e corrige somente a coordenada Y.
+        nextY = horizontalGuide.y;
+        setAlignmentGuide({ axis: "horizontal", position: nextY });
+      } else {
+        setAlignmentGuide(null);
       }
     }
     onMove(drag.id, nextX, nextY);
@@ -260,6 +263,7 @@ export function Canvas(props: CanvasProps) {
     movedRef.current = !!dragRef.current?.moved || !!tubeDragRef.current?.moved;
     dragRef.current = null;
     tubeDragRef.current = null;
+    setAlignmentGuide(null);
   };
 
   /** clique curto (sem arrastar) aciona o componente na bancada */
@@ -407,6 +411,18 @@ export function Canvas(props: CanvasProps) {
             height: worldSize.height - origin.y,
           }}
         >
+          {alignmentGuide?.axis === "vertical" && (
+            <div
+              className="pointer-events-none absolute z-20 w-px bg-primary/70"
+              style={{ left: alignmentGuide.position, top: -origin.y, height: worldSize.height }}
+            />
+          )}
+          {alignmentGuide?.axis === "horizontal" && (
+            <div
+              className="pointer-events-none absolute z-20 h-px bg-primary/70"
+              style={{ top: alignmentGuide.position, left: -origin.x, width: worldSize.width }}
+            />
+          )}
           {/*
             O SVG precisa de um viewBox deslocado: sem ele o desenho começa em
             (0,0) e tudo que estiver em coordenada negativa é recortado — era a

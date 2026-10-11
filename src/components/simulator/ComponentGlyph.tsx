@@ -891,17 +891,17 @@ export function ComponentGlyph({
           aria-label="Silenciador pneumático"
         >
           {defs}
-          <path d="M0 15 H12" className={baseLine} strokeWidth={1.5} />
+          <path d="M0 12 H10" className={baseLine} strokeWidth={1.2} />
           <rect
-            x={12}
-            y={5}
-            width={30}
-            height={20}
+            x={10}
+            y={4}
+            width={24}
+            height={16}
             className={activeBox(false)}
-            strokeWidth={1.5}
+            strokeWidth={1.2}
           />
-          <path d="M26 5 V12 M20 18 V25 M34 18 V25" className={baseLine} strokeWidth={1.3} />
-          <path d="M42 8 L53 15 L42 22 Z" className={baseLine} strokeWidth={1.5} fill="none" />
+          <path d="M21 4 V10 M16 14 V20 M28 14 V20" className={baseLine} strokeWidth={1.05} />
+          <path d="M34 6 L43 12 L34 18 Z" className={baseLine} strokeWidth={1.2} fill="none" />
         </svg>
       );
 
@@ -1123,22 +1123,23 @@ export function ComponentGlyph({
             className={activeBox(flowing)}
             strokeWidth={1.8}
           />
-          <path d="M0 56 H20 M68 0 V28" className={baseLine} strokeWidth={2} />
-          {/* mecanismo interno igual ao elemento OU validado */}
+          <path d="M0 56 H116 M68 0 V28" className={baseLine} strokeWidth={2} />
+          {/* linha central contínua atrás da esfera e dos dois obturadores */}
+          <path d="M20 56 H116" className={baseLine} strokeWidth={1.5} />
           <path
-            d="M37 44 L20 56 L37 68 M86 46 L100 56 L86 66"
+            d="M42 42 L20 56 L42 70 M92 42 L116 56 L92 70"
             className={baseLine}
-            strokeWidth={1.7}
+            strokeWidth={1.8}
             fill="none"
           />
           <circle
-            cx={30.3}
+            cx={33}
             cy={56}
-            r={6}
+            r={8}
             className="fill-background stroke-steel"
-            strokeWidth={1.7}
+            strokeWidth={1.8}
           />
-          <circle cx={68} cy={56} r={2.6} className="fill-steel stroke-steel" strokeWidth={0} />
+          <circle cx={68} cy={56} r={2.8} className="fill-steel stroke-steel" strokeWidth={0} />
           <path d="M68 28 V56 M68 28 L82 38" className={baseLine} strokeWidth={1.4} />
           {/* realimentação e silenciador encostado no corpo principal */}
           <path
@@ -1195,32 +1196,32 @@ export function ComponentGlyph({
                 strokeWidth={1.6}
               />
               <path
-                d="M0 48 H20 M112 48 H132 M20 48 V31 H43 M89 31 H112 V48 M20 48 V65 H44 M88 65 H112 V48"
+                d="M0 48 H20 M112 48 H132 M20 48 V31 H43 M89 31 H112 V48 M20 48 V67 H112 V48"
                 className={line}
                 strokeWidth={1.7}
               />
               {/* mesmo estrangulador ajustável da válvula bidirecional */}
               <path
-                d="M43 22 Q66 31 89 22 M43 40 Q66 31 89 40"
+                d="M48 20 Q66 31 84 20 M48 42 Q66 31 84 42"
                 className={baseLine}
                 strokeWidth={1.8}
                 fill="none"
               />
               <path
-                d="M58 45 Q61 31 69 17 M69 17 L63 24 M69 17 L72 26"
+                d="M60 46 Q64 31 72 16 M72 16 L66 23 M72 16 L75 25"
                 className={baseLine}
                 strokeWidth={1.6}
                 fill="none"
               />
-              {/* retenção: obturador com esfera igual ao lado esquerdo do elemento OU */}
-              <path d="M62 55 L44 65 L62 75" className={baseLine} strokeWidth={1.7} fill="none" />
+              {/* retenção: esfera alojada na seta, como no elemento OU */}
               <circle
-                cx={54.3}
-                cy={65}
-                r={6}
+                cx={70}
+                cy={67}
+                r={8}
                 className="fill-background stroke-steel"
                 strokeWidth={1.7}
               />
+              <path d="M80 57 L94 67 L80 77" className={baseLine} strokeWidth={1.7} fill="none" />
             </>
           ) : (
             <>

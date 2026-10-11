@@ -18,7 +18,7 @@
 - [x] Remover as paredes da bancada: componentes e mangueiras em coordenadas negativas.
 - [x] Editar manualmente o trajeto das mangueiras arrastando os trechos horizontal e vertical.
 - [x] Rotacionar e espelhar componentes preservando as posições transformadas das portas e mangueiras.
-- [x] Alinhar qualquer combinação de portas horizontal ou verticalmente, mesmo com componentes afastados, e encaixá-las quando próximas.
+- [x] Alinhar portas desconectadas e afastadas em uma reta, corrigindo somente uma coordenada e exibindo uma guia visual, sem aproximar os componentes.
 - [x] Impedir o início da simulação quando portas obrigatórias estão desconectadas, exibindo mensagem e destaque nos conectores.
 - [x] Preservar o sentido de leitura dos textos durante o espelhamento dos símbolos.
 - [x] Corrigir a simbologia de fluxo: setas retas, tampões em T e numeração da esquerda
@@ -62,7 +62,7 @@
 - [ ] Escape rápido: concluir comparação visual fina com a apostila.
 - [x] Elemento OU validado visualmente, com obturador esquerdo ampliado ao redor da esfera.
 - [x] Silenciador pneumático incluído conforme referência legível, separado do escape direto.
-- [x] Escape rápido revisado com seletor interno e silenciador integrado.
+- [ ] Escape rápido: silenciador já encostado ao corpo e mecanismo OU aplicado; concluir comparação visual fina.
 - [ ] Retenção, temporizadora e reguladora unidirecional.
 
 ### Próximos passos preservados
