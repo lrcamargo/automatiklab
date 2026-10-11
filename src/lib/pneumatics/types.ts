@@ -1,5 +1,9 @@
 export type ComponentType =
   | "source"
+  | "compressor"
+  | "variableCompressor"
+  | "startupValve"
+  | "manifold"
   | "valve32"
   | "valve52"
   | "valve42"
@@ -78,8 +82,20 @@ export interface PlacedComponent {
   /** fim de curso: cilindro observado e posição de disparo */
   targetId?: string | null | undefined;
   trigger?: "extended" | "retracted" | undefined;
-  /** fonte: pressão de alimentação em bar */
+  /** alimentação/regulador: pressão de operação em MPa */
   pressure?: number | undefined;
+  /** alimentação e condicionamento: vazão máxima/nominal em l/min */
+  maxFlow?: number | undefined;
+  /** reservatório equivalente da alimentação em litros */
+  volume?: number | undefined;
+  /** vazão nominal do filtro em l/min */
+  filterFlow?: number | undefined;
+  /** falha didática: componente obstruído */
+  clogged?: boolean | undefined;
+  /** vazão residual quando obstruído em l/min */
+  cloggedFlow?: number | undefined;
+  /** válvula de partida: posição inicial configurada */
+  initialOpen?: boolean | undefined;
   /** válvula: tipo de acionamento do lado esquerdo */
   actuation?: ActuationType | undefined;
   /** válvula: tipo de retorno / acionamento do lado direito */

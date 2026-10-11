@@ -16,9 +16,10 @@ fluxo — o que está aqui foi construído inteiramente dessa forma.
 
 ## O que já funciona
 
-- Bancada com grade, arrastar e soltar, deslocamento livre e exclusão por clique.
-- Biblioteca com fonte de ar, unidades de conservação completa e simplificada, escape para a
-  atmosfera, válvulas direcionais 3/2, 4/2, 5/2 e 5/3, cilindros de simples e dupla ação,
+- Bancada com grade, alinhamento visual de portas afastadas sem aproximar os componentes, rotação, espelhamento e exclusão.
+- Biblioteca e paleta expansível com alimentação ideal, compressores fixo e ajustável, unidades
+  de preparação de ar, válvula de partida, bloco distribuidor, escape para a atmosfera,
+  válvulas direcionais 3/2, 4/2, 5/2 e 5/3, cilindros de simples e dupla ação,
   cilindro rotativo, motores pneumáticos simples e reversível, elementos lógicos, temporizadora,
   contador, retenção, escape rápido e reguladoras de fluxo.
 - Os cartões da Biblioteca mostram miniaturas dos símbolos já validados; ao clicar, abrem um
@@ -28,11 +29,22 @@ fluxo — o que está aqui foi construído inteiramente dessa forma.
   servo-piloto e solenoides.
 - Pilotagem pneumática real pelas portas 14 e 12, com memória nas válvulas de duplo piloto.
 - Propagação topológica de alimentação e escape, movimento dos cilindros, detecção de conflito
-  e de ligação direta à atmosfera.
-- Vista de diagrama técnico e impressão/PDF.
+  e validação das portas obrigatórias antes de iniciar a simulação.
+- Impressão/PDF somente do circuito, com enquadramento automático e sem cabeçalhos da interface ou do editor.
 - Persistência local dos circuitos no navegador: salvar, abrir, renomear, excluir e
   exportar/importar em `.json`.
+- Bancada inicia limpa; o menu **Exemplos** oferece primeiro o circuito de simples ação e depois
+  o de dupla ação. Ao carregar, o circuito é centralizado automaticamente na área visível.
 - Circuitos de exemplo e testes automatizados do núcleo pneumático.
+
+## Tecnologias
+
+- **TypeScript** e **React 19** para a aplicação e os símbolos SVG.
+- **TanStack Router/Start** para rotas e estrutura web.
+- **Vite 8** e **Nitro** para desenvolvimento, build e implantação.
+- **Tailwind CSS 4** e **Radix UI** para estilos e componentes acessíveis.
+- **Zod** para validar projetos persistidos e importados.
+- **Vitest** para os testes automatizados.
 
 ## Desenvolvimento
 

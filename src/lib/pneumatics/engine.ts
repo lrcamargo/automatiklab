@@ -70,7 +70,15 @@ function solveNetwork(
 
     switch (comp.type) {
       case "source":
-        if ((comp.pressure ?? 6) > 0) sources.add(key("P"));
+      case "compressor":
+      case "variableCompressor":
+        if ((comp.pressure ?? 0.6) > 0) sources.add(key("P"));
+        break;
+      case "startupValve":
+        if (comp.initialOpen !== false) link(adjacency, key("P"), key("A"));
+        break;
+      case "manifold":
+        for (let outlet = 1; outlet <= 8; outlet += 1) link(adjacency, key("P"), key(`A${outlet}`));
         break;
 
       case "sensor": {

@@ -78,7 +78,7 @@ export function basicCircuit(): Circuit {
         y: 604,
         label: "0Z1",
       },
-      { id: "src1", type: "source", x: -470, y: 610, label: "1P1", pressure: 6 },
+      { id: "src1", type: "source", x: -470, y: 610, label: "1P1", pressure: 0.6 },
       // escapes da direcional 5/2: portas 3 e 5
       { id: "ex3", type: "exhaust", x: 260, y: 380, label: "3" },
       { id: "ex5", type: "exhaust", x: 318, y: 380, label: "5" },
@@ -219,7 +219,7 @@ export function springReturnCircuit(): Circuit {
         y: 604,
         label: "0Z1",
       },
-      { id: "src1", type: "source", x: -470, y: 610, label: "1P1", pressure: 6 },
+      { id: "src1", type: "source", x: -470, y: 610, label: "1P1", pressure: 0.6 },
       { id: "ex3", type: "exhaust", x: 268, y: 380, label: "3" },
       { id: "exS1", type: "exhaust", x: -52, y: 530, label: "3" },
     ],

@@ -11,14 +11,65 @@ const pneumaticPort = (
 export const CATALOG: Record<ComponentType, ComponentDef> = {
   source: {
     type: "source",
-    name: "Fonte de ar comprimido",
-    short: "Fonte",
+    name: "Alimentação de ar comprimido",
+    short: "Alimentação",
     description:
-      "Unidade de alimentação que fornece ar pressurizado ao circuito. Todo caminho de pressão parte daqui.",
+      "Fornece o ar comprimido necessário e incorpora controle de pressão ajustável para entregar a pressão de operação desejada.",
     family: "alimentacao",
-    width: 150,
-    height: 100,
-    ports: [pneumaticPort("P", "1", 150, 42, "supply")],
+    width: 82,
+    height: 82,
+    ports: [pneumaticPort("P", "", 82, 42, "supply")],
+  },
+  compressor: {
+    type: "compressor",
+    name: "Compressor de ar",
+    short: "Compressor",
+    description:
+      "Fornece o ar comprimido necessário ao circuito e limita a pressão ao valor de operação configurado.",
+    family: "alimentacao",
+    width: 120,
+    height: 110,
+    ports: [pneumaticPort("P", "", 60, 110, "supply")],
+  },
+  variableCompressor: {
+    type: "variableCompressor",
+    name: "Compressor de ar ajustável",
+    short: "Compressor ajustável",
+    description:
+      "Fornece ar comprimido com pressão limitada e permite ajustar também a vazão máxima em operação e na simulação.",
+    family: "alimentacao",
+    width: 120,
+    height: 110,
+    ports: [pneumaticPort("P", "", 60, 110, "supply")],
+  },
+  startupValve: {
+    type: "startupValve",
+    name: "Válvula de partida com filtro e regulador",
+    short: "Válvula de partida",
+    description:
+      "Filtra água e impurezas, regula a pressão e permite pressurizar ou exaurir todo o comando por uma válvula liga/desliga.",
+    family: "alimentacao",
+    width: 230,
+    height: 130,
+    ports: [pneumaticPort("P", "1", 0, 62, "supply"), pneumaticPort("A", "2", 230, 62, "work")],
+  },
+  manifold: {
+    type: "manifold",
+    name: "Bloco distribuidor",
+    short: "Distribuidor 8 vias",
+    description: "Distribui uma alimentação comum de ar comprimido para oito conexões individuais.",
+    family: "alimentacao",
+    width: 180,
+    height: 130,
+    ports: [
+      pneumaticPort("P", "1", 0, 65, "supply"),
+      ...Array.from({ length: 4 }, (_, index) =>
+        pneumaticPort(`A${index + 1}`, `${index + 1}`, 68 + index * 28, 0, "work"),
+      ),
+      ...Array.from({ length: 4 }, (_, index) =>
+        pneumaticPort(`A${index + 5}`, `${index + 5}`, 68 + index * 28, 130, "work"),
+      ),
+    ],
   },
   valve32: {
     type: "valve32",
@@ -104,9 +155,10 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   },
   lubrifil: {
     type: "lubrifil",
-    name: "Unidade de conservação simplificada",
-    short: "Unid. simplificada",
-    description: "Representação compacta da unidade de conservação.",
+    name: "Unidade de preparação de ar — simplificada",
+    short: "Preparação simplificada",
+    description:
+      "Reúne filtro de ar com separador de água e regulador de pressão em uma representação compacta.",
     family: "alimentacao",
     width: 120,
     height: 108,
@@ -114,10 +166,10 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   },
   conservationUnit: {
     type: "conservationUnit",
-    name: "Unidade de conservação completa",
-    short: "Unid. completa",
+    name: "Unidade de preparação de ar",
+    short: "Preparação de ar",
     description:
-      "Filtro, regulador de pressão com manômetro e lubrificador, representados detalhadamente.",
+      "Conjunto detalhado de filtro com separador de água, regulador de pressão e manômetro para preparar o ar antes do circuito.",
     family: "alimentacao",
     width: 228,
     height: 120,
@@ -209,9 +261,9 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
     description:
       "Reduz o ruído da descarga de ar por meio de chicanas internas, sem impedir a exaustão para a atmosfera.",
     family: "alimentacao",
-    width: 54,
-    height: 30,
-    ports: [pneumaticPort("R", "", 0, 15, "exhaust")],
+    width: 44,
+    height: 24,
+    ports: [pneumaticPort("R", "", 0, 12, "exhaust")],
   },
   valveOr: {
     type: "valveOr",
@@ -395,7 +447,7 @@ export function portsForComponent(comp: PlacedComponent): PortDef[] {
 }
 
 export const FAMILIES: { id: ComponentDef["family"]; label: string }[] = [
-  { id: "alimentacao", label: "Alimentação" },
+  { id: "alimentacao", label: "Elementos de alimentação" },
   { id: "comando", label: "Comando" },
   { id: "atuacao", label: "Atuação" },
   { id: "sinal", label: "Sinais pneumáticos" },

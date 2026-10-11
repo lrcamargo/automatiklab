@@ -34,7 +34,16 @@ const INDUSTRIAL_CONTEXT: Record<ComponentDef["family"], string> = {
 };
 
 const INDUSTRIAL_USE: Record<ComponentType, string> = {
-  source: "Ponto de entrada do ar comprimido que alimenta máquinas, painéis e linhas pneumáticas.",
+  source:
+    "Alimenta bancadas e circuitos com pressão ajustada, representando uma fonte ideal com controle de pressão incorporado.",
+  compressor:
+    "Produz o ar comprimido necessário e o entrega limitado à pressão de operação configurada.",
+  variableCompressor:
+    "Permite estudar uma alimentação cuja pressão e vazão máxima podem ser ajustadas às condições do circuito.",
+  startupValve:
+    "Prepara o ar e permite pressurizar ou exaurir um comando inteiro com segurança durante partida e manutenção.",
+  manifold:
+    "Distribui uma alimentação comum para até oito ramais individuais em painéis e bancadas pneumáticas.",
   valve32: "Comanda sinais, cilindros de simples ação, sopros e sequências de ligar/desligar.",
   valve52: "Alterna o ar entre as duas câmaras de cilindros de dupla ação em máquinas automáticas.",
   valve42: "Comanda atuadores de dupla ação quando uma única via de escape atende ao processo.",
@@ -80,7 +89,7 @@ function LibrarySymbol({ item }: { item: ComponentDef }) {
     label: item.short,
     actuation: item.type.startsWith("valve") ? "botao" : undefined,
     returnType: item.type.startsWith("valve") ? "mola" : undefined,
-    pressure: item.type === "source" ? 6 : undefined,
+    pressure: ["source", "compressor", "variableCompressor"].includes(item.type) ? 0.6 : undefined,
     restriction: item.type === "throttle" || item.type === "throttleOneWay" ? 1 : undefined,
   };
   const scale = Math.min(0.72, 104 / item.width, 76 / item.height);

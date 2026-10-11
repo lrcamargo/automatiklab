@@ -11,6 +11,10 @@ export type ConnectionValidation =
 
 const TECHNICAL_PREFIX: Record<ComponentType, string> = {
   source: "1P",
+  compressor: "0P",
+  variableCompressor: "0P",
+  startupValve: "0Z",
+  manifold: "0X",
   valve32: "1V",
   valve52: "1V",
   valve42: "1V",

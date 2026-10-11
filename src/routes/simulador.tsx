@@ -116,7 +116,8 @@ function SimulatorPage() {
         // Escapes das válvulas podem descarregar livremente. Já um componente
         // de escape ou silenciador colocado na bancada deve estar ligado.
         const required =
-          port.kind !== "exhaust" || comp.type === "exhaust" || comp.type === "silencer";
+          (port.kind !== "exhaust" || comp.type === "exhaust" || comp.type === "silencer") &&
+          !(comp.type === "manifold" && port.kind === "work");
         const key = `${comp.id}:${port.id}`;
         if (required && !connected.has(key)) missing.add(key);
       }
@@ -183,7 +184,33 @@ function SimulatorPage() {
       y,
       label: nextTechnicalLabel(type, circuit.components),
       momentary: type === "valve32" || type === "valve52" ? true : undefined,
-      pressure: type === "source" ? 6 : undefined,
+      pressure:
+        type === "source" || type === "compressor" || type === "variableCompressor"
+          ? 0.6
+          : type === "lubrifil" || type === "conservationUnit" || type === "startupValve"
+            ? 0.4
+            : undefined,
+      maxFlow:
+        type === "source" || type === "compressor" || type === "variableCompressor"
+          ? 1000
+          : type === "lubrifil" || type === "conservationUnit"
+            ? 750
+            : type === "startupValve"
+              ? 110
+              : undefined,
+      volume:
+        type === "source" || type === "compressor" || type === "variableCompressor"
+          ? 0.1
+          : undefined,
+      filterFlow:
+        type === "lubrifil" || type === "conservationUnit" || type === "startupValve"
+          ? 1000
+          : undefined,
+      cloggedFlow:
+        type === "lubrifil" || type === "conservationUnit" || type === "startupValve"
+          ? 10
+          : undefined,
+      initialOpen: type === "startupValve" ? true : undefined,
       actuation:
         type === "valve32" || type === "valve52" || type === "valve42"
           ? "botao"

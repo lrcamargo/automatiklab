@@ -411,14 +411,162 @@ export function ComponentGlyph({
             strokeWidth={2}
           />
           <path
-            d="M48 42 H150"
+            d="M48 42 H82"
             className={live("P") ? "fill-none stroke-air" : baseLine}
             strokeWidth={2}
           />
-          <text x={54} y={72} className="fill-air font-mono text-[11px] font-semibold">
-            {(comp.pressure ?? 6).toFixed(1)} bar
+          <text x={8} y={76} className="fill-air font-mono text-[10px] font-semibold">
+            {(comp.pressure ?? 0.6).toFixed(1)} MPa
           </text>
-          <PortNumber x={136} y={50} value="1" />
+        </svg>
+      );
+
+    case "compressor":
+    case "variableCompressor": {
+      const variable = comp.type === "variableCompressor";
+      return (
+        <svg
+          width={def.width}
+          height={def.height}
+          viewBox={`0 0 ${def.width} ${def.height}`}
+          aria-label={def.name}
+        >
+          {defs}
+          <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
+            {comp.label}
+          </text>
+          <circle
+            cx={60}
+            cy={52}
+            r={34}
+            className="fill-background stroke-steel"
+            strokeWidth={1.8}
+          />
+          <path
+            d="M49 35 L71 35 L60 52 Z"
+            className="fill-background stroke-steel"
+            strokeWidth={1.6}
+          />
+          <path
+            d="M60 0 V18 M60 86 V110"
+            className={live("P") ? "stroke-air" : "stroke-steel"}
+            strokeWidth={1.8}
+          />
+          {variable && <FlowArrow d="M28 85 L91 18" />}
+        </svg>
+      );
+    }
+
+    case "startupValve":
+      return (
+        <svg
+          width={def.width}
+          height={def.height}
+          viewBox={`0 0 ${def.width} ${def.height}`}
+          aria-label={def.name}
+        >
+          {defs}
+          <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
+            {comp.label}
+          </text>
+          <rect
+            x={18}
+            y={20}
+            width={194}
+            height={92}
+            className="fill-none stroke-steel"
+            strokeWidth={1.3}
+            strokeDasharray="5 3"
+          />
+          <path
+            d="M0 62 H36 M36 62 L54 44 L72 62 L54 80 Z M54 80 V106"
+            className={baseLine}
+            strokeWidth={1.6}
+            fill="none"
+          />
+          <rect
+            x={88}
+            y={46}
+            width={38}
+            height={32}
+            className="fill-background stroke-steel"
+            strokeWidth={1.6}
+          />
+          <path d="M72 62 H88 M126 62 H148" className={baseLine} strokeWidth={1.8} />
+          <circle
+            cx={112}
+            cy={29}
+            r={14}
+            className="fill-background stroke-steel"
+            strokeWidth={1.5}
+          />
+          <path d="M112 29 L105 22 M112 43 V46 M97 29 H88" className={baseLine} strokeWidth={1.3} />
+          <rect
+            x={148}
+            y={42}
+            width={42}
+            height={40}
+            className="fill-background stroke-steel"
+            strokeWidth={1.6}
+          />
+          <FlowArrow d="M153 62 L184 62" active={live("A")} />
+          <path
+            d="M190 62 H230 M169 42 V30 M162 30 H176 M169 82 V98 M162 98 H176"
+            className={baseLine}
+            strokeWidth={1.6}
+          />
+          <PortNumber x={2} y={54} value="1" />
+          <PortNumber x={214} y={54} value="2" />
+        </svg>
+      );
+
+    case "manifold":
+      return (
+        <svg
+          width={def.width}
+          height={def.height}
+          viewBox={`0 0 ${def.width} ${def.height}`}
+          aria-label={def.name}
+        >
+          {defs}
+          <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
+            {comp.label}
+          </text>
+          <rect
+            x={28}
+            y={22}
+            width={136}
+            height={86}
+            className="fill-none stroke-steel"
+            strokeWidth={1.5}
+            strokeDasharray="5 3"
+          />
+          <path d="M0 65 H164 M48 42 H156 M48 88 H156" className={baseLine} strokeWidth={1.7} />
+          <path
+            d="M68 0 V42 M96 0 V42 M124 0 V42 M152 0 V42 M68 88 V130 M96 88 V130 M124 88 V130 M152 88 V130"
+            className={baseLine}
+            strokeWidth={1.5}
+          />
+          {[68, 96, 124, 152].map((x) => (
+            <circle
+              key={`t-${x}`}
+              cx={x}
+              cy={42}
+              r={4}
+              className="fill-background stroke-steel"
+              strokeWidth={1.3}
+            />
+          ))}
+          {[68, 96, 124, 152].map((x) => (
+            <circle
+              key={`b-${x}`}
+              cx={x}
+              cy={88}
+              r={4}
+              className="fill-background stroke-steel"
+              strokeWidth={1.3}
+            />
+          ))}
         </svg>
       );
 

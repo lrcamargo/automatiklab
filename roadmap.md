@@ -27,7 +27,8 @@
       escape rápido, reguladoras uni e bidirecional, escape/silenciador e Lubrifil.
 - [x] Implementar válvulas 4/2 e 5/3 de centro fechado (parada intermediária).
 - [x] Unificar o botão pneumático na válvula 3/2 com acionamento configurável.
-- [x] Reorganizar a paleta em grade de quadrados.
+- [x] Reorganizar a paleta em categorias expansíveis/recolhíveis.
+- [x] Iniciar “Elementos de alimentação” com alimentação ideal, compressores fixo/ajustável, unidades de preparação, válvula de partida e bloco distribuidor.
 - [x] Persistência local dos circuitos com `localStorage`, validação por esquema e
       importação/exportação em JSON.
 - [x] Corrigir a simbologia do Lubrifil, do escape, do compressor, do escape rápido e das
@@ -42,7 +43,16 @@
 
 - [ ] Atividades guiadas com critérios de correção automática e modo de falhas.
 - [ ] Domínio elétrico para eletropneumática e integração futura com CLP.
-- [ ] Modelo físico quantitativo de pressão, vazão, força, carga e perdas.
+- [ ] Modelo físico quantitativo de pressão, vazão, volume, força, carga, consumo e perdas.
+- [ ] Fazer reguladoras de fluxo alterarem o tempo e a velocidade dos atuadores conforme o sentido.
+- [ ] Distinguir quantitativamente escape direto e silenciador por ruído e resistência ao fluxo.
+- [ ] Modo opcional de cores técnicas ANSI para alimentação, pilotagem, restrição, escape e drenagem.
+- [ ] Validações em níveis: erro, advertência e recomendação didática.
+- [ ] Falhas didáticas: vazamento, filtro saturado, condensado, silenciador obstruído e mangueira estrangulada.
+- [ ] Calculadoras de força de cilindro, conversão de unidades, consumo e dimensionamento de vazão.
+- [ ] Módulo de produção e rede: reservatório, resfriador, secadores, drenos, ramais e anel de distribuição.
+- [ ] Curso guiado preservando a bancada de montagem livre.
+- [ ] Seleção futura de idioma da interface em português e inglês; português permanece o padrão.
 - [ ] Contas de usuário e biblioteca de circuitos compartilhados.
 
 ## Estado da revisão visual — v0.9.0-beta.2
@@ -59,7 +69,6 @@
 
 ### Em revisão
 
-- [ ] Escape rápido: concluir comparação visual fina com a apostila.
 - [x] Elemento OU validado visualmente, com obturador esquerdo ampliado ao redor da esfera.
 - [x] Silenciador pneumático incluído conforme referência legível, separado do escape direto.
 - [ ] Escape rápido: silenciador já encostado ao corpo e mecanismo OU aplicado; concluir comparação visual fina.
@@ -69,5 +78,4 @@
 
 - [ ] Permitir definir as variantes do acionamento por rolete, incluindo fixo e
       articulado/escamoteável e o sentido de atuação.
-- [ ] Adicionar o silenciador pneumático após receber uma referência visual com
-      fundo claro/contraste suficiente para reproduzir o símbolo sem suposição.
+- [ ] Revisar visualmente os próximos elementos de alimentação conforme as referências fornecidas.

@@ -124,24 +124,118 @@ export function PropertiesPanel({
         </p>
       </div>
 
-      {selected.type === "source" && (
-        <div>
-          <label className={labelClass} htmlFor="pressure">
-            Pressão de alimentação ({(selected.pressure ?? 6).toFixed(1)} bar)
-          </label>
-          <input
-            id="pressure"
-            type="range"
-            min={0}
-            max={10}
-            step={0.5}
-            value={selected.pressure ?? 6}
-            onChange={(event) => onChange({ pressure: Number(event.target.value) })}
-            className="w-full accent-[var(--color-primary)]"
-          />
-          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-            Com 0 bar a fonte fica fechada. Nesta etapa, valores acima de zero alimentam o modelo
-            topológico; os efeitos quantitativos da pressão virão com o modelo físico.
+      {[
+        "source",
+        "compressor",
+        "variableCompressor",
+        "lubrifil",
+        "conservationUnit",
+        "startupValve",
+      ].includes(selected.type) && (
+        <div className="space-y-3">
+          <div>
+            <label className={labelClass} htmlFor="pressure">
+              Pressão de operação (MPa)
+            </label>
+            <input
+              id="pressure"
+              type="number"
+              min={selected.type === "source" ? -0.1 : 0}
+              max={2}
+              step={0.1}
+              className={fieldClass}
+              value={selected.pressure ?? (selected.type === "source" ? 0.6 : 0.4)}
+              onChange={(event) => onChange({ pressure: Number(event.target.value) })}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="maxFlow">
+              Vazão máxima/nominal (l/min)
+            </label>
+            <input
+              id="maxFlow"
+              type="number"
+              min={0}
+              max={5000}
+              step={10}
+              className={fieldClass}
+              value={selected.maxFlow ?? 1000}
+              onChange={(event) => onChange({ maxFlow: Number(event.target.value) })}
+            />
+          </div>
+          {["source", "compressor", "variableCompressor"].includes(selected.type) && (
+            <div>
+              <label className={labelClass} htmlFor="volume">
+                Volume (litros)
+              </label>
+              <input
+                id="volume"
+                type="number"
+                min={0.001}
+                max={1000}
+                step={0.1}
+                className={fieldClass}
+                value={selected.volume ?? 0.1}
+                onChange={(event) => onChange({ volume: Number(event.target.value) })}
+              />
+            </div>
+          )}
+          {["lubrifil", "conservationUnit", "startupValve"].includes(selected.type) && (
+            <>
+              <div>
+                <label className={labelClass} htmlFor="filterFlow">
+                  Vazão nominal do filtro (l/min)
+                </label>
+                <input
+                  id="filterFlow"
+                  type="number"
+                  min={0.1}
+                  max={5000}
+                  step={10}
+                  className={fieldClass}
+                  value={selected.filterFlow ?? 1000}
+                  onChange={(event) => onChange({ filterFlow: Number(event.target.value) })}
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={!!selected.clogged}
+                  onChange={(event) => onChange({ clogged: event.target.checked })}
+                />
+                Simular componente obstruído
+              </label>
+              {selected.clogged && (
+                <div>
+                  <label className={labelClass} htmlFor="cloggedFlow">
+                    Vazão residual (l/min)
+                  </label>
+                  <input
+                    id="cloggedFlow"
+                    type="number"
+                    min={0}
+                    max={5000}
+                    className={fieldClass}
+                    value={selected.cloggedFlow ?? 10}
+                    onChange={(event) => onChange({ cloggedFlow: Number(event.target.value) })}
+                  />
+                </div>
+              )}
+            </>
+          )}
+          {selected.type === "startupValve" && (
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={selected.initialOpen !== false}
+                onChange={(event) => onChange({ initialOpen: event.target.checked })}
+              />
+              Posição inicial aberta
+            </label>
+          )}
+          <p className="text-[11px] leading-snug text-muted-foreground">
+            Os parâmetros ficam registrados no projeto. Pressão e estado aberto já afetam o modelo
+            topológico; vazão, volume e obstrução serão incorporados ao futuro modelo físico.
           </p>
         </div>
       )}

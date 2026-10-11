@@ -28,11 +28,15 @@ export function Palette({ onAdd, editable }: PaletteProps) {
       </header>
       <div className="flex-1 space-y-5 overflow-y-auto p-3">
         {FAMILIES.map((family) => (
-          <section key={family.id}>
-            <h3 className="mb-2 px-1 font-mono text-[10px] uppercase tracking-widest text-primary">
+          <details
+            key={family.id}
+            open
+            className="group rounded-sm border border-border bg-surface/40"
+          >
+            <summary className="cursor-pointer select-none px-3 py-2 font-mono text-[10px] uppercase tracking-widest text-primary marker:text-muted-foreground">
               {family.label}
-            </h3>
-            <ul className="grid grid-cols-2 gap-2">
+            </summary>
+            <ul className="grid grid-cols-2 gap-2 border-t border-border p-2">
               {CATALOG_LIST.filter((item) => item.family === family.id).map((item) => (
                 <li key={item.type}>
                   <button
@@ -55,7 +59,7 @@ export function Palette({ onAdd, editable }: PaletteProps) {
                 </li>
               ))}
             </ul>
-          </section>
+          </details>
         ))}
       </div>
     </div>

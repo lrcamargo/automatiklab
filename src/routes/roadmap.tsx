@@ -28,7 +28,7 @@ const DONE = [
   "Validação prévia das portas obrigatórias, com bloqueio da simulação e conectores destacados",
   "Válvulas direcionais 3/2, 4/2, 5/2 e 5/3 com pilotagem 12/14 e memória",
   "Cilindros de simples e dupla ação, cilindro rotativo e motores pneumáticos simples e reversível",
-  "Fonte de ar e unidades de conservação completa e simplificada conferidas",
+  "Paleta expansível e primeiros elementos de alimentação: compressores, preparação, partida e distribuidor",
   "Acionamentos por botão, alavanca, pedal, mola, piloto, servo-piloto e solenoides",
   "Bancada inicial limpa, menu de exemplos, impressão com enquadramento automático e projetos salvos no navegador",
   "Versionamento SemVer beta, entrega incremental e Biblioteca com miniaturas expansíveis em modal",
@@ -42,12 +42,13 @@ const PREPARED = [
 
 const NEXT = [
   "Variantes do acionamento por rolete (fixo, articulado/escamoteável e respectivos sentidos)",
-  "Adicionar silenciador pneumático após receber uma referência visual legível",
-  "Concluir a revisão visual dos símbolos restantes contra a apostila",
-  "Junções em T visíveis nas linhas",
-  "Operação em telas pequenas e dispositivos por toque",
-  "Modelo físico de pressão, vazão, força, carga, área do êmbolo e perdas",
-  "Exercícios guiados, modo de falhas e futura base eletropneumática/CLP",
+  "Concluir a revisão visual dos símbolos restantes contra as referências",
+  "Junções em T visíveis nas linhas e operação em telas pequenas",
+  "Modelo físico de pressão, vazão, volume, força, consumo e perdas",
+  "Cores técnicas ANSI e validações em níveis de erro, advertência e recomendação",
+  "Produção e rede de distribuição, exercícios guiados e modo de falhas",
+  "Interface futura em português/inglês, mantendo português como padrão",
+  "Futura base eletropneumática e integração com CLP",
 ];
 
 function Section({ title, items, tone }: { title: string; items: string[]; tone: string }) {
