@@ -152,9 +152,9 @@ function Home() {
               ))}
             </div>
             <p className="mt-8 max-w-3xl text-sm text-muted-foreground">
-              Esta é a primeira versão da plataforma. Salvamento de projetos, contas de usuário e
-              outras famílias de componentes ainda não estão disponíveis — o que está planejado
-              aparece no{" "}
+              Os projetos ficam salvos no seu navegador e podem ser exportados em arquivo. Contas de
+              usuário e outras famílias de componentes ainda não estão disponíveis — o que está
+              planejado aparece no{" "}
               <Link to="/roadmap" className="text-primary underline underline-offset-4">
                 roadmap
               </Link>

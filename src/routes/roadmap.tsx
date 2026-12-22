@@ -31,6 +31,7 @@ const DONE = [
   "Paleta expansível e primeiros elementos de alimentação: compressores, preparação, partida e distribuidor",
   "Acionamentos por botão, alavanca, pedal, mola, piloto, servo-piloto e solenoides",
   "Bancada inicial limpa, menu de exemplos, impressão com enquadramento automático e projetos salvos no navegador",
+  "Aviso de alterações não salvas, recuperação do circuito e confirmação ao excluir projetos",
   "Versionamento SemVer beta, entrega incremental e Biblioteca com miniaturas expansíveis em modal",
 ];
 
@@ -41,6 +42,8 @@ const PREPARED = [
 ];
 
 const NEXT = [
+  "Correções de comportamento: válvulas 4/2 e 5/3, retenção, botão com trava e motores",
+  "Fim de curso na paleta e circuitos com ciclo automático",
   "Variantes do acionamento por rolete (fixo, articulado/escamoteável e respectivos sentidos)",
   "Concluir a revisão visual dos símbolos restantes contra as referências",
   "Junções em T visíveis nas linhas e operação em telas pequenas",
