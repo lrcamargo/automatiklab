@@ -603,10 +603,10 @@ export function ComponentGlyph({
             strokeWidth={1.7}
           />
           {/* quadro acionado (deslocado -52): 1 -> 2 reto; a via 3 fica tampada */}
-          <FlowArrow d="M84 84 L98 40" active={actuated} />
+          <FlowArrow d="M84 84 L98 40" active={actuated && live("P")} />
           <Blocked x={114} y={84} />
           {/* quadro em repouso: 2 -> 3 reto; a via 1 fica tampada */}
-          <FlowArrow d="M150 38 L166 82" active={!actuated} />
+          <FlowArrow d="M150 38 L166 82" active={!actuated && live("A")} />
           <Blocked x={136} y={84} />
           <path d="M150 0 V34 M136 88 V129 M166 88 V112" className={baseLine} strokeWidth={1.7} />
           <ActuationSymbol
@@ -658,12 +658,12 @@ export function ComponentGlyph({
             strokeWidth={1.7}
           />
           {/* quadro acionado (deslocado -76): 1 -> 4 e 2 -> 3; a via 5 fica tampada */}
-          <FlowArrow d="M110 84 L90 40" active={actuated} />
-          <FlowArrow d="M134 38 L140 82" active={actuated} />
+          <FlowArrow d="M110 84 L90 40" active={actuated && live("P")} />
+          <FlowArrow d="M134 38 L140 82" active={actuated && live("A")} />
           <Blocked x={82} y={84} />
           {/* quadro em repouso: 1 -> 2 e 4 -> 5; a via 3 fica tampada */}
-          <FlowArrow d="M186 84 L210 40" active={!actuated} />
-          <FlowArrow d="M166 38 L158 82" active={!actuated} />
+          <FlowArrow d="M186 84 L210 40" active={!actuated && live("P")} />
+          <FlowArrow d="M166 38 L158 82" active={!actuated && live("B")} />
           <Blocked x={216} y={84} />
           <path
             d="M166 0 V34 M210 0 V34 M158 88 V112 M186 88 V129 M216 88 V112"
@@ -980,10 +980,10 @@ export function ComponentGlyph({
             strokeWidth={1.5}
           />
           {/* acionado (deslocado -36): 1 -> 2 reto; via 3 tampada */}
-          <FlowArrow d="M34 70 L44 43" active={signal} />
+          <FlowArrow d="M34 70 L44 43" active={signal && live("P")} />
           <Blocked x={56} y={70} />
           {/* repouso: 2 -> 3 reto; via 1 tampada */}
-          <FlowArrow d="M80 40 L92 68" active={!signal} />
+          <FlowArrow d="M80 40 L92 68" active={!signal && live("A")} />
           <Blocked x={70} y={70} />
           <path d="M80 20 V36 M70 74 V102 M92 74 V92" className={baseLine} strokeWidth={1.6} />
           <path d="M86 104 H98 M88 100 H96 M90 96 H94" className={baseLine} strokeWidth={1.2} />
@@ -1160,9 +1160,9 @@ export function ComponentGlyph({
             strokeWidth={1.7}
           />
           {/* quadro acionado (deslocado -38): 1 -> 2; quadro em repouso: 2 -> 3 */}
-          <FlowArrow d="M94 84 L102 40" active={done} />
+          <FlowArrow d="M94 84 L102 40" active={done && live("P")} />
           <Blocked x={114} y={84} />
-          <FlowArrow d="M140 38 L152 82" active={!done} />
+          <FlowArrow d="M140 38 L152 82" active={!done && live("A")} />
           <Blocked x={132} y={84} />
           <path d="M140 0 V34 M132 88 V129 M152 88 V112" className={baseLine} strokeWidth={1.7} />
           <ActuationSymbol type="mola" x={162} y={61} dir={1} active={false} />
@@ -1383,11 +1383,11 @@ export function ComponentGlyph({
             strokeWidth={1.7}
           />
           {/* acionada: 1 -> 4 e 2 -> 3 */}
-          <FlowArrow d="M114 84 L114 40" active={actuated} />
-          <FlowArrow d="M158 38 L158 82" active={actuated} />
+          <FlowArrow d="M114 84 L114 40" active={actuated && live("P")} />
+          <FlowArrow d="M158 38 L158 82" active={actuated && live("A")} />
           {/* repouso: 1 -> 2 e 4 -> 3 */}
-          <FlowArrow d="M190 84 L234 40" active={!actuated} />
-          <FlowArrow d="M190 38 L234 82" active={!actuated} />
+          <FlowArrow d="M190 84 L234 40" active={!actuated && live("P")} />
+          <FlowArrow d="M190 38 L234 82" active={!actuated && live("B")} />
           <path
             d="M190 0 V34 M234 0 V34 M190 88 V129 M234 88 V112"
             className={baseLine}
@@ -1454,8 +1454,8 @@ export function ComponentGlyph({
             strokeWidth={1.7}
           />
           {/* quadro esquerdo: 1 -> 4 e 2 -> 3 */}
-          <FlowArrow d="M152 84 L132 40" active={actuated} />
-          <FlowArrow d="M176 38 L176 82" active={actuated} />
+          <FlowArrow d="M152 84 L132 40" active={actuated && live("P")} />
+          <FlowArrow d="M176 38 L176 82" active={actuated && live("A")} />
           <Blocked x={124} y={84} />
           {/* centro fechado: todas as vias tampadas */}
           <Blocked x={200} y={84} />
@@ -1464,8 +1464,8 @@ export function ComponentGlyph({
           <Blocked x={208} y={34} up={false} />
           <Blocked x={252} y={34} up={false} />
           {/* quadro direito: 1 -> 2 e 4 -> 5 */}
-          <FlowArrow d="M304 84 L328 40" active={actuatedRight} />
-          <FlowArrow d="M284 38 L276 82" active={actuatedRight} />
+          <FlowArrow d="M304 84 L328 40" active={actuatedRight && live("P")} />
+          <FlowArrow d="M284 38 L276 82" active={actuatedRight && live("B")} />
           <Blocked x={328} y={84} />
           <path
             d="M208 0 V34 M252 0 V34 M200 88 V112 M228 88 V129 M258 88 V112"

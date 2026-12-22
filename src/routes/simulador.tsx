@@ -54,7 +54,7 @@ import {
 } from "@/lib/pneumatics/storage";
 import { pressureReviewMessage } from "@/lib/pneumatics/pressure";
 import { useSimulation } from "@/lib/pneumatics/useSimulation";
-import { strokeDirection } from "@/lib/pneumatics/engine";
+import { startupValveOpen } from "@/lib/pneumatics/engine";
 import {
   rightSide,
   type Circuit,
@@ -85,6 +85,15 @@ export const Route = createFileRoute("/simulador")({
 });
 
 const emptyCircuit = (): Circuit => ({ components: [], tubes: [] });
+
+const PHASE_LABEL = {
+  montagem: "em montagem",
+  simulação: "executando",
+  pausa: "pausado",
+} as const;
+
+/** duração mínima de um acionamento, em milissegundos */
+const MIN_PRESS = 150;
 
 let counter = 0;
 const nextId = (type: string) => `${type}-${Date.now().toString(36)}-${counter++}`;
@@ -117,7 +126,7 @@ function SimulatorPage() {
   const blockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const examplesTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { runtime, solved, setSignal, toggleSignal, setStroke, reset } = useSimulation(
+  const { runtime, solved, phase, setSignal, toggleSignal, reset } = useSimulation(
     circuit,
     running,
   );
@@ -203,9 +212,45 @@ function SimulatorPage() {
     setRunning(true);
   };
 
+  /** Sinal do botão que só atua enquanto é apertado, se a válvula tiver um. */
+  const momentaryKey = (comp: PlacedComponent): string | null => {
+    if (!isDirectionalValve(comp.type) || comp.type === "valve53") return null;
+    if (comp.momentary === false || limitSwitchTarget(circuit, comp)) return null;
+    if (comp.actuation === "botao" && isSpring(comp.returnType)) return comp.id;
+    if (comp.returnType === "botao" && isSpring(comp.actuation)) return rightSide(comp.id);
+    return null;
+  };
+
+  /** Aperta o botão momentâneo até a pessoa soltar, em qualquer ponto da tela. */
+  const pressComponent = (comp: PlacedComponent) => {
+    const key = running ? momentaryKey(comp) : null;
+    if (!key) return;
+    setSignal(key, true);
+    const pressedAt = performance.now();
+    const events = ["pointerup", "pointercancel", "blur"] as const;
+    const release = () => {
+      for (const name of events) window.removeEventListener(name, release);
+      // um toque muito curto ainda precisa comutar a válvula
+      const remaining = MIN_PRESS - (performance.now() - pressedAt);
+      setTimeout(() => setSignal(key, false), Math.max(0, remaining));
+    };
+    for (const name of events) window.addEventListener(name, release);
+  };
+
   /** clique direto no símbolo: respeita o tipo de acionamento configurado */
   const activateComponent = (comp: PlacedComponent) => {
     setSelectedId(comp.id);
+    // parada, a bancada serve só para montar
+    if (!running) return;
+    if (comp.type === "startupValve") {
+      toggleSignal(comp.id);
+      showMessage(
+        startupValveOpen(comp, runtime)
+          ? "Válvula de partida fechada: o comando descarregou."
+          : "Válvula de partida aberta.",
+      );
+      return;
+    }
     if (isDirectionalValve(comp.type)) {
       const cylinder = limitSwitchTarget(circuit, comp);
       if (cylinder) {
@@ -238,25 +283,17 @@ function SimulatorPage() {
         return;
       }
 
+      // o botão momentâneo já foi tratado enquanto estava apertado
+      if (momentaryKey(comp)) return;
       const key = left && !(right && solved.actuated[comp.id]) ? leftKey : rightKey;
-      const springReturn = isSpring(comp.returnType) || isSpring(comp.actuation);
-      const type = key === leftKey ? comp.actuation : comp.returnType;
-      // sem mola, a válvula guarda a posição e basta um toque
-      if (!springReturn || (type === "botao" && comp.momentary !== false)) {
-        setSignal(key, true);
-        setTimeout(() => setSignal(key, false), 700);
-      } else {
+      if (isSpring(comp.returnType) || isSpring(comp.actuation)) {
         toggleSignal(key);
+      } else {
+        // sem mola, a válvula guarda a posição e basta um toque
+        setSignal(key, true);
+        setTimeout(() => setSignal(key, false), MIN_PRESS);
       }
       return;
-    }
-    if (comp.type === "cylinderSingle" || comp.type === "cylinderDouble") {
-      const direction = strokeDirection(comp, solved);
-      if (direction === 0) {
-        flagBlocked(comp.id);
-        return;
-      }
-      setStroke(comp.id, direction > 0 ? 1 : 0);
     }
   };
 
@@ -647,6 +684,7 @@ function SimulatorPage() {
             onPortClick={handlePortClick}
             onConnectTube={(tubeId, point) => connectTo({ tubeId, point })}
             onActivate={activateComponent}
+            onPress={pressComponent}
             blockedId={blockedId}
             invalidPorts={invalidPorts}
             onDropComponent={(type, x, y) => addComponent(type as ComponentType, { x, y })}
@@ -692,7 +730,7 @@ function SimulatorPage() {
             <ul className="mt-2 space-y-1 font-mono text-xs">
               <li className="flex justify-between">
                 <span className="text-muted-foreground">Estado</span>
-                <span>{running ? "executando" : "pausado"}</span>
+                <span>{PHASE_LABEL[phase]}</span>
               </li>
               <li className="flex justify-between">
                 <span className="text-muted-foreground">Componentes</span>

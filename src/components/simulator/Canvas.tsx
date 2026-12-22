@@ -33,6 +33,8 @@ interface CanvasProps {
   /** Liga (ou começa) uma mangueira em um ponto de outra. */
   onConnectTube: (tubeId: string, point: Point) => void;
   onActivate: (comp: PlacedComponent) => void;
+  /** Início do toque durante a simulação: segura o botão momentâneo. */
+  onPress: (comp: PlacedComponent) => void;
   onDeleteComponent: (id: string) => void;
   onDeleteTube: (id: string) => void;
   onMoveTube: (id: string, midY: number, midX: number) => void;
@@ -73,6 +75,7 @@ export function Canvas(props: CanvasProps) {
     onPortClick,
     onConnectTube,
     onActivate,
+    onPress,
     onDeleteComponent,
     onDeleteTube,
     onMoveTube,
@@ -645,7 +648,10 @@ export function Canvas(props: CanvasProps) {
                 )}
 
                 <div
-                  onPointerDown={(event) => startDrag(event, comp)}
+                  onPointerDown={(event) => {
+                    startDrag(event, comp);
+                    if (event.button === 0) onPress(comp);
+                  }}
                   onClick={() => handleGlyphClick(comp)}
                   className={cn(
                     "size-full",

@@ -34,6 +34,7 @@ const DONE = [
   "Bancada inicial limpa, menu de exemplos, impressão com enquadramento automático e projetos salvos no navegador",
   "Aviso de alterações não salvas, recuperação do circuito e confirmação ao excluir projetos",
   "Fim de curso no menu e exemplo de ciclo automático",
+  "Montagem sem pressão, pausa que congela o circuito e botões que atuam enquanto apertados",
   "Unidade de pressão à escolha (MPa, bar, kPa ou psi) e conversão de projetos antigos",
   "Versionamento SemVer beta, entrega incremental e Biblioteca com miniaturas expansíveis em modal",
 ];
@@ -45,7 +46,7 @@ const PREPARED = [
 ];
 
 const NEXT = [
-  "Correções de comportamento: retenção, botão momentâneo, motores e escape bloqueado",
+  "Posição inicial configurável nas válvulas com memória",
   "Exemplo de sequência com dois cilindros",
   "Variantes do acionamento por rolete (fixo, articulado/escamoteável e respectivos sentidos)",
   "Operação em telas pequenas",

@@ -311,8 +311,8 @@ export function PropertiesPanel({
             </label>
           )}
           <p className="text-[11px] leading-snug text-muted-foreground">
-            Os parâmetros ficam registrados no projeto. Pressão e estado aberto já afetam o modelo
-            topológico; vazão, volume e obstrução serão incorporados ao futuro modelo físico.
+            Os parâmetros ficam registrados no projeto. Pressão e estado aberto já afetam a
+            simulação; vazão, volume e obstrução serão incorporados ao futuro modelo físico.
           </p>
         </div>
       )}
@@ -400,7 +400,7 @@ export function PropertiesPanel({
               value={selected.momentary === false ? "trava" : "pulso"}
               onChange={(event) => onChange({ momentary: event.target.value === "pulso" })}
             >
-              <option value="pulso">Momentâneo (pulso)</option>
+              <option value="pulso">Momentâneo (enquanto aperta)</option>
               <option value="trava">Com trava (liga/desliga)</option>
             </select>
           </div>

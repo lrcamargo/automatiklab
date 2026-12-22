@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { solveCircuit, stepCounters, stepStrokes, stepTimers } from "./engine";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { solveAtRest, solveCircuit, stepCounters, stepStrokes, stepTimers } from "./engine";
 import type { Circuit, RuntimeState, SolveResult } from "./types";
 
 const emptyRuntime = (): RuntimeState => ({
@@ -12,16 +12,13 @@ const emptyRuntime = (): RuntimeState => ({
   countEdges: {},
 });
 
-const emptySolve = (): SolveResult => ({
-  pressurized: new Set(),
-  vented: new Set(),
-  conflicts: new Set(),
-  actuated: {},
-});
+/** Na montagem não há pressão; a pausa congela o último instante simulado. */
+export type SimulationPhase = "montagem" | "simulação" | "pausa";
 
 export function useSimulation(circuit: Circuit, running: boolean) {
   const [runtime, setRuntime] = useState<RuntimeState>(emptyRuntime);
-  const [solved, setSolved] = useState<SolveResult>(emptySolve);
+  const [solved, setSolved] = useState<SolveResult | null>(null);
+  const atRest = useMemo(() => solveAtRest(circuit), [circuit]);
   const circuitRef = useRef(circuit);
   const runtimeRef = useRef(runtime);
   circuitRef.current = circuit;
@@ -59,12 +56,6 @@ export function useSimulation(circuit: Circuit, running: boolean) {
     return () => cancelAnimationFrame(frame);
   }, [running]);
 
-  useEffect(() => {
-    if (running) return;
-    const result = solveCircuit(circuit, runtime);
-    setSolved(result);
-  }, [running, circuit, runtime]);
-
   const updateRuntime = useCallback((updater: (previous: RuntimeState) => RuntimeState) => {
     // a referência muda na hora: se esperasse a renderização, um quadro da
     // simulação poderia gravar por cima e o clique (ou a soltura) se perderia
@@ -93,22 +84,16 @@ export function useSimulation(circuit: Circuit, running: boolean) {
     [updateRuntime],
   );
 
-  const setStroke = useCallback(
-    (id: string, value: number) => {
-      updateRuntime((previous) => ({
-        ...previous,
-        strokes: { ...previous.strokes, [id]: value },
-      }));
-    },
-    [updateRuntime],
-  );
-
   const reset = useCallback(() => {
     const next = emptyRuntime();
     runtimeRef.current = next;
     setRuntime(next);
-    setSolved(emptySolve());
+    setSolved(null);
   }, []);
 
-  return { runtime, solved, setSignal, toggleSignal, setStroke, reset };
+  // editar o circuito desfaz a pausa: o instante congelado já não vale
+  useEffect(() => reset(), [circuit, reset]);
+
+  const phase: SimulationPhase = running ? "simulação" : solved ? "pausa" : "montagem";
+  return { runtime, solved: solved ?? atRest, phase, setSignal, toggleSignal, reset };
 }

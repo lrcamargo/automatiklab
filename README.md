@@ -45,6 +45,10 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
   e o 14 liga 1 a 4; nas válvulas com porta 4, o 14 fica à esquerda, como no material do SENAI.
 - Propagação topológica de alimentação e escape, movimento dos cilindros, detecção de conflito
   e validação das portas obrigatórias antes de iniciar a simulação.
+- Simulação em três estados: na montagem as linhas ficam sem pressão, a pausa congela o circuito e
+  editar volta à montagem.
+- O cilindro só se move quando a câmara oposta descarrega, a retenção bloqueia o retorno do ar e a
+  válvula de partida, aberta ou fechada com um clique, descarrega o comando quando fecha.
 - Pressão em MPa, bar, kPa ou psi, à escolha no painel de propriedades. O arquivo guarda sempre MPa,
   e projetos antigos em bar são convertidos ao abrir.
 - Impressão/PDF somente do circuito, com enquadramento automático e sem cabeçalhos da interface ou do editor.
@@ -58,8 +62,6 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
 
 ## Limitações conhecidas
 
-- A retenção ainda deixa o ar passar nos dois sentidos ([#31](https://github.com/lrcamargo/automatiklab/issues/31)).
-- O botão momentâneo solta sozinho depois de 0,7 s, em vez de acompanhar o clique ([#32](https://github.com/lrcamargo/automatiklab/issues/32)).
 - O rolete escamoteável ainda responde só ao clique ([#42](https://github.com/lrcamargo/automatiklab/issues/42)).
 - Vazão, volume e obstrução são gravados no projeto, mas ainda não afetam a simulação
   ([#59](https://github.com/lrcamargo/automatiklab/issues/59)).

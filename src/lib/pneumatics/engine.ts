@@ -1,8 +1,19 @@
 import { hasPneumaticPilot, isDirectionalValve, isSpring, pilotPorts } from "./catalog";
 import { limitSwitchTarget } from "./circuit";
-import { portKey, rightSide, type Circuit, type RuntimeState, type SolveResult } from "./types";
+import {
+  portKey,
+  rightSide,
+  type Circuit,
+  type PlacedComponent,
+  type RuntimeState,
+  type SolveResult,
+} from "./types";
 
-type Adjacency = Map<string, string[]>;
+/** Caminhos do ar, por sentido: `flows` leva a pressão e `drains`, a descarga. */
+interface Adjacency {
+  flows: Map<string, string[]>;
+  drains: Map<string, string[]>;
+}
 
 interface NetworkState {
   pressurized: Set<string>;
@@ -10,14 +21,25 @@ interface NetworkState {
   conflicts: Set<string>;
 }
 
-const link = (adjacency: Adjacency, a: string, b: string) => {
-  if (!adjacency.has(a)) adjacency.set(a, []);
-  if (!adjacency.has(b)) adjacency.set(b, []);
-  adjacency.get(a)!.push(b);
-  adjacency.get(b)!.push(a);
+const append = (map: Map<string, string[]>, from: string, to: string) => {
+  const targets = map.get(from);
+  if (targets) targets.push(to);
+  else map.set(from, [to]);
 };
 
-const walk = (adjacency: Adjacency, starts: Iterable<string>) => {
+/** Passagem em um só sentido: o ar vai de `a` para `b` e nunca volta. */
+const linkOneWay = (adjacency: Adjacency, a: string, b: string) => {
+  append(adjacency.flows, a, b);
+  // a descarga é procurada a partir do escape, no sentido contrário ao do ar
+  append(adjacency.drains, b, a);
+};
+
+const link = (adjacency: Adjacency, a: string, b: string) => {
+  linkOneWay(adjacency, a, b);
+  linkOneWay(adjacency, b, a);
+};
+
+const walk = (paths: Map<string, string[]>, starts: Iterable<string>) => {
   const visited = new Set<string>();
   const queue = [...starts];
   let index = 0;
@@ -26,13 +48,17 @@ const walk = (adjacency: Adjacency, starts: Iterable<string>) => {
     const node = queue[index++];
     if (node === undefined || visited.has(node)) continue;
     visited.add(node);
-    for (const neighbor of adjacency.get(node) ?? []) {
+    for (const neighbor of paths.get(node) ?? []) {
       if (!visited.has(neighbor)) queue.push(neighbor);
     }
   }
 
   return visited;
 };
+
+/** A posição inicial vem das propriedades; cada clique na simulação a inverte. */
+export const startupValveOpen = (comp: PlacedComponent, runtime: RuntimeState) =>
+  (comp.initialOpen !== false) !== !!runtime.signals[comp.id];
 
 /** O cilindro associado está na ponta do curso que aciona o rolete. */
 const limitSwitchActive = (
@@ -57,7 +83,7 @@ function solveNetwork(
   actuated: Record<string, boolean>,
   previous?: NetworkState,
 ): NetworkState {
-  const adjacency: Adjacency = new Map();
+  const adjacency: Adjacency = { flows: new Map(), drains: new Map() };
   const sources = new Set<string>();
   const exhausts = new Set<string>();
 
@@ -79,7 +105,9 @@ function solveNetwork(
         if ((comp.pressure ?? 0.6) > 0) sources.add(key("P"));
         break;
       case "startupValve":
-        if (comp.initialOpen !== false) link(adjacency, key("P"), key("A"));
+        // fechada, corta a alimentação e descarrega o comando
+        if (startupValveOpen(comp, runtime)) link(adjacency, key("P"), key("A"));
+        else exhausts.add(key("A"));
         break;
       case "manifold":
         for (let outlet = 1; outlet <= 8; outlet += 1) link(adjacency, key("P"), key(`A${outlet}`));
@@ -209,8 +237,12 @@ function solveNetwork(
         else link(adjacency, key("A"), key("R"));
         break;
 
-      // retenção e reguladoras: passagem direta no modelo booleano
+      // retenção: o ar passa de 1 para 2 e não volta
       case "checkValve":
+        linkOneWay(adjacency, key("P"), key("A"));
+        break;
+
+      // reguladoras: passagem direta no modelo booleano
       case "throttle":
       case "throttleOneWay":
         link(adjacency, key("P"), key("A"));
@@ -233,8 +265,8 @@ function solveNetwork(
     }
   }
 
-  const supplied = walk(adjacency, sources);
-  const vented = walk(adjacency, exhausts);
+  const supplied = walk(adjacency.flows, sources);
+  const vented = walk(adjacency.drains, exhausts);
   const conflicts = new Set([...supplied].filter((node) => vented.has(node)));
   const pressurized = new Set([...supplied].filter((node) => !vented.has(node)));
 
@@ -341,6 +373,15 @@ export function solveCircuit(circuit: Circuit, runtime: RuntimeState): SolveResu
   return { ...network, actuated };
 }
 
+/** Circuito em montagem: válvulas na posição de repouso e nenhuma pressão. */
+export function solveAtRest(circuit: Circuit): SolveResult {
+  const withoutSupply = {
+    ...circuit,
+    components: circuit.components.map((component) => ({ ...component, pressure: 0 })),
+  };
+  return solveCircuit(withoutSupply, { strokes: {}, signals: {}, valvePositions: {} });
+}
+
 /**
  * Avança a contagem das válvulas temporizadoras. O retardo só corre enquanto
  * houver sinal na porta 12; ao perder o sinal a contagem zera e a válvula
@@ -436,46 +477,50 @@ export function stepStrokes(
     const current = next[comp.id] ?? 0;
     const speed = (comp.speed ?? 1) * restrictionFor(comp.id) * deltaSeconds;
     const direction = strokeDirection(comp, solved);
-    next[comp.id] = clamp(current + direction * speed, 0, 1);
+    const position = current + direction * speed;
+    // o motor dá voltas; cilindros param no fim do curso
+    const continuous = comp.type === "rotaryMotor" || comp.type === "rotaryOscillator";
+    next[comp.id] = continuous ? (position + 1) % 1 : clamp(position, 0, 1);
   }
 
   return next;
 }
 
 /**
- * Direção admissível do cilindro conforme a pressão realmente disponível.
- * 1 = avanço, -1 = recuo, 0 = sem movimento válido.
+ * Direção admissível do atuador. 1 = avanço, -1 = recuo, 0 = parado.
+ *
+ * Além de pressão de um lado, o movimento exige descarga do outro: com o
+ * escape bloqueado, o ar preso segura o êmbolo. O mesmo vale para a mola, que
+ * só empurra depois que a câmara descarrega.
  */
-export function strokeDirection(
-  comp: Circuit["components"][number],
-  solved: SolveResult,
-): -1 | 0 | 1 {
-  if (
-    comp.type === "rotaryMotor" ||
-    comp.type === "rotaryOscillator" ||
-    comp.type === "rotaryCylinder"
-  ) {
-    const a = solved.pressurized.has(portKey(comp.id, "A"));
-    const b = solved.pressurized.has(portKey(comp.id, "B"));
-    if (a && !b) return 1;
-    if (b && !a) return -1;
-    return 0;
+export function strokeDirection(comp: PlacedComponent, solved: SolveResult): -1 | 0 | 1 {
+  const pressurized = (port: string) => solved.pressurized.has(portKey(comp.id, port));
+  const vented = (port: string) => solved.vented.has(portKey(comp.id, port));
+  const forward = pressurized("A") && vented("B");
+  const backward = pressurized("B") && vented("A");
+
+  switch (comp.type) {
+    // motor de um sentido: a entrada é sempre a porta 2
+    case "rotaryMotor":
+      return forward ? 1 : 0;
+    case "rotaryOscillator":
+    case "rotaryCylinder":
+    case "cylinderDouble":
+      if (forward) return 1;
+      return backward ? -1 : 0;
+    case "cylinderSingle": {
+      /*
+       * Com avanço por mola (entrada dianteira) a lógica se inverte: a mola
+       * mantém a haste avançada e o ar comprimido é quem a recua.
+       */
+      const byAir = comp.springAction === "avancoMola" ? -1 : 1;
+      if (pressurized("A")) return byAir;
+      if (vented("A")) return byAir === 1 ? -1 : 1;
+      return 0;
+    }
+    default:
+      return 0;
   }
-  if (comp.type !== "cylinderSingle" && comp.type !== "cylinderDouble") return 0;
-  const a = solved.pressurized.has(portKey(comp.id, "A"));
-  const b = comp.type === "cylinderDouble" && solved.pressurized.has(portKey(comp.id, "B"));
-  if (comp.type === "cylinderSingle") {
-    /*
-     * Com avanço por mola (entrada dianteira) a lógica se inverte: a mola
-     * mantém a haste avançada e o ar comprimido é quem a recua. O repouso
-     * desse cilindro é avançado, não recuado.
-     */
-    if (comp.springAction === "avancoMola") return a ? -1 : 1;
-    return a ? 1 : -1;
-  }
-  if (a && !b) return 1;
-  if (b && !a) return -1;
-  return 0;
 }
 
 export const clamp = (value: number, min: number, max: number) =>
