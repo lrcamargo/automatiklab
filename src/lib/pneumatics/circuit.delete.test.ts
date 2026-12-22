@@ -17,7 +17,9 @@ describe("remoção na bancada", () => {
     expect(
       result.tubes.some((tube) => tube.from.componentId === "v1" || tube.to.componentId === "v1"),
     ).toBe(false);
-    expect(result.tubes).toHaveLength(circuit.tubes.length - before);
+    // sem a derivação da válvula, a emenda sai e as duas metades viram uma só
+    expect(result.components.some((component) => component.id === "j2")).toBe(false);
+    expect(result.tubes).toHaveLength(circuit.tubes.length - before - 1);
   });
 
   it("não deixa mangueira órfã apontando para componente inexistente", () => {
@@ -32,7 +34,8 @@ describe("remoção na bancada", () => {
 
   it("remove apenas a mangueira indicada, preservando os componentes", () => {
     const circuit = basicCircuit();
-    const target = circuit.tubes[0]!;
+    // fora do barramento: remover uma derivação também desfaz a emenda dela
+    const target = circuit.tubes.find((tube) => tube.from.componentId === "s1")!;
 
     const result = removeTube(circuit, target.id);
 

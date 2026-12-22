@@ -1,6 +1,11 @@
-import { componentSize, componentTransform, portsForComponent } from "@/lib/pneumatics/catalog";
-import { tubePath } from "@/lib/pneumatics/circuit";
-import type { Circuit, RuntimeState, SolveResult } from "@/lib/pneumatics/types";
+import { componentSize, componentTransform } from "@/lib/pneumatics/catalog";
+import { pilotTubes, tubeRoute } from "@/lib/pneumatics/routing";
+import {
+  rightSide,
+  type Circuit,
+  type RuntimeState,
+  type SolveResult,
+} from "@/lib/pneumatics/types";
 import { ComponentGlyph } from "./ComponentGlyph";
 
 interface TechnicalDiagramProps {
@@ -26,22 +31,9 @@ const bounds = (circuit: Circuit) => {
   };
 };
 
-const portPosition = (
-  circuit: Circuit,
-  componentId: string,
-  portId: string,
-  offsetX: number,
-  offsetY: number,
-) => {
-  const comp = circuit.components.find((item) => item.id === componentId);
-  const port = comp ? portsForComponent(comp).find((item) => item.id === portId) : undefined;
-  return comp && port ? { x: comp.x + port.x + offsetX, y: comp.y + port.y + offsetY } : null;
-};
-
-const orthogonalPath = tubePath;
-
 export function TechnicalDiagram({ circuit, runtime, solved }: TechnicalDiagramProps) {
   const size = bounds(circuit);
+  const pilots = pilotTubes(circuit);
   const printScale = Math.min(1, 1000 / size.width, 590 / size.height);
 
   return (
@@ -96,21 +88,8 @@ export function TechnicalDiagram({ circuit, runtime, solved }: TechnicalDiagramP
               </marker>
             </defs>
             {circuit.tubes.map((tube) => {
-              const a = portPosition(
-                circuit,
-                tube.from.componentId,
-                tube.from.portId,
-                size.offsetX,
-                size.offsetY,
-              );
-              const b = portPosition(
-                circuit,
-                tube.to.componentId,
-                tube.to.portId,
-                size.offsetX,
-                size.offsetY,
-              );
-              if (!a || !b) return null;
+              const route = tubeRoute(circuit, tube);
+              if (!route) return null;
               const charged =
                 solved.pressurized.has(`${tube.from.componentId}:${tube.from.portId}`) ||
                 solved.pressurized.has(`${tube.to.componentId}:${tube.to.portId}`);
@@ -120,7 +99,8 @@ export function TechnicalDiagram({ circuit, runtime, solved }: TechnicalDiagramP
               return (
                 <path
                   key={tube.id}
-                  d={orthogonalPath(a, b, tube.midY, tube.midX)}
+                  d={route.path}
+                  transform={`translate(${size.offsetX} ${size.offsetY})`}
                   className={
                     conflicted
                       ? "fill-none stroke-destructive"
@@ -129,6 +109,7 @@ export function TechnicalDiagram({ circuit, runtime, solved }: TechnicalDiagramP
                         : "fill-none stroke-steel"
                   }
                   strokeWidth={charged || conflicted ? 2.5 : 1.7}
+                  strokeDasharray={pilots.has(tube.id) ? "6 4" : undefined}
                   markerEnd={charged && !conflicted ? "url(#technical-flow-arrow)" : undefined}
                 />
               );
@@ -160,6 +141,7 @@ export function TechnicalDiagram({ circuit, runtime, solved }: TechnicalDiagramP
                       comp={comp}
                       stroke={runtime.strokes[comp.id] ?? 0}
                       actuated={!!solved.actuated[comp.id]}
+                      actuatedRight={!!solved.actuated[rightSide(comp.id)]}
                       signal={comp.type === "sensor" ? sensorOn : !!runtime.signals[comp.id]}
                       pressurizedPorts={solved.pressurized}
                       count={runtime.counts?.[comp.id] ?? 0}

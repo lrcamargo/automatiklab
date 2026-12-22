@@ -1,4 +1,11 @@
-import type { ActuationType, ComponentDef, ComponentType, PlacedComponent, PortDef } from "./types";
+import type {
+  ActuationType,
+  Circuit,
+  ComponentDef,
+  ComponentType,
+  PlacedComponent,
+  PortDef,
+} from "./types";
 
 const pneumaticPort = (
   id: string,
@@ -12,7 +19,6 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   source: {
     type: "source",
     name: "Alimentação de ar comprimido",
-    short: "Alimentação",
     description:
       "Fornece o ar comprimido necessário e incorpora controle de pressão ajustável para entregar a pressão de operação desejada.",
     family: "alimentacao",
@@ -23,29 +29,26 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   compressor: {
     type: "compressor",
     name: "Compressor de ar",
-    short: "Compressor",
     description:
       "Fornece o ar comprimido necessário ao circuito e limita a pressão ao valor de operação configurado.",
     family: "alimentacao",
     width: 120,
     height: 110,
-    ports: [pneumaticPort("P", "", 60, 110, "supply")],
+    ports: [pneumaticPort("P", "", 60, 0, "supply")],
   },
   variableCompressor: {
     type: "variableCompressor",
     name: "Compressor de ar ajustável",
-    short: "Compressor ajustável",
     description:
       "Fornece ar comprimido com pressão limitada e permite ajustar também a vazão máxima em operação e na simulação.",
     family: "alimentacao",
     width: 120,
     height: 110,
-    ports: [pneumaticPort("P", "", 60, 110, "supply")],
+    ports: [pneumaticPort("P", "", 60, 0, "supply")],
   },
   startupValve: {
     type: "startupValve",
     name: "Válvula de partida com filtro e regulador",
-    short: "Válvula de partida",
     description:
       "Filtra água e impurezas, regula a pressão e permite pressurizar ou exaurir todo o comando por uma válvula liga/desliga.",
     family: "alimentacao",
@@ -56,7 +59,6 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   manifold: {
     type: "manifold",
     name: "Bloco distribuidor",
-    short: "Distribuidor 8 vias",
     description: "Distribui uma alimentação comum de ar comprimido para oito conexões individuais.",
     family: "alimentacao",
     width: 180,
@@ -74,7 +76,6 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   valve32: {
     type: "valve32",
     name: "Válvula direcional 3/2",
-    short: "3/2 vias",
     description:
       "Três vias e duas posições. Em repouso conecta o trabalho ao escape; acionada, liga a alimentação ao trabalho.",
     family: "comando",
@@ -89,60 +90,58 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   valve52: {
     type: "valve52",
     name: "Válvula direcional 5/2",
-    short: "5/2 vias",
     description:
       "Cinco vias e duas posições. Alterna a pressão entre as duas câmaras de um cilindro de dupla ação.",
     family: "comando",
     width: 288,
     height: 129,
     ports: [
-      // vias numeradas da esquerda para a direita: 2 | 4 em cima, 3 | 1 | 5 embaixo
-      pneumaticPort("A", "2", 166, 0, "work"),
-      pneumaticPort("B", "4", 210, 0, "work"),
-      pneumaticPort("R1", "3", 158, 112, "exhaust"),
+      // como no material do SENAI: 4 | 2 em cima, 5 | 1 | 3 embaixo
+      pneumaticPort("B", "4", 166, 0, "work"),
+      pneumaticPort("A", "2", 210, 0, "work"),
+      pneumaticPort("R2", "5", 158, 112, "exhaust"),
       pneumaticPort("P", "1", 186, 129, "supply"),
-      pneumaticPort("R2", "5", 216, 112, "exhaust"),
+      pneumaticPort("R1", "3", 216, 112, "exhaust"),
     ],
   },
   valve42: {
     type: "valve42",
     name: "Válvula direcional 4/2",
-    short: "4/2 vias",
     description:
       "Quatro vias e duas posições. Comanda cilindro de dupla ação sem parada intermediária, com escape único.",
     family: "comando",
-    width: 264,
+    width: 312,
     height: 129,
     ports: [
-      pneumaticPort("A", "2", 190, 0, "work"),
-      pneumaticPort("B", "4", 234, 0, "work"),
-      pneumaticPort("R", "3", 190, 112, "exhaust"),
-      pneumaticPort("P", "1", 234, 129, "supply"),
+      // 4 | 2 em cima, 1 | 3 embaixo
+      pneumaticPort("B", "4", 190, 0, "work"),
+      pneumaticPort("A", "2", 234, 0, "work"),
+      pneumaticPort("P", "1", 190, 129, "supply"),
+      pneumaticPort("R", "3", 234, 112, "exhaust"),
     ],
   },
   valve53: {
     type: "valve53",
-    name: "Válvula direcional 5/3 centro fechado",
-    short: "5/3 centro fechado",
+    name: "Válvula direcional 5/3 (centro fechado)",
     description:
       "Cinco vias e três posições. No centro todas as vias ficam bloqueadas, permitindo parada intermediária do cilindro.",
     family: "comando",
-    width: 372,
+    width: 398,
     height: 129,
     ports: [
-      pneumaticPort("A", "2", 208, 0, "work"),
-      pneumaticPort("B", "4", 252, 0, "work"),
-      pneumaticPort("R1", "3", 200, 112, "exhaust"),
+      // 4 | 2 em cima, 5 | 1 | 3 embaixo
+      pneumaticPort("B", "4", 208, 0, "work"),
+      pneumaticPort("A", "2", 252, 0, "work"),
+      pneumaticPort("R2", "5", 200, 112, "exhaust"),
       pneumaticPort("P", "1", 228, 129, "supply"),
-      pneumaticPort("R2", "5", 258, 112, "exhaust"),
+      pneumaticPort("R1", "3", 258, 112, "exhaust"),
     ],
   },
   counter: {
     type: "counter",
     name: "Contador pneumático",
-    short: "Contador",
     description:
-      "Conta pulsos na porta Z e emite sinal em A ao atingir o valor pré-ajustado. A porta Y zera a contagem.",
+      "Conta pulsos na porta 12 e emite sinal em 2 ao atingir o valor pré-ajustado. A porta 10 zera a contagem.",
     family: "sinal",
     width: 168,
     height: 120,
@@ -155,10 +154,9 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   },
   lubrifil: {
     type: "lubrifil",
-    name: "Unidade de preparação de ar — simplificada",
-    short: "Preparação simplificada",
+    name: "Unidade de preparação (simplificada)",
     description:
-      "Reúne filtro de ar com separador de água e regulador de pressão em uma representação compacta.",
+      "Representação compacta do conjunto de filtro com dreno, regulador com manômetro e lubrificador.",
     family: "alimentacao",
     width: 120,
     height: 108,
@@ -166,10 +164,9 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   },
   conservationUnit: {
     type: "conservationUnit",
-    name: "Unidade de preparação de ar",
-    short: "Preparação de ar",
+    name: "Unidade de preparação (completa)",
     description:
-      "Conjunto detalhado de filtro com separador de água, regulador de pressão e manômetro para preparar o ar antes do circuito.",
+      "Filtro com dreno, válvula reguladora de pressão, manômetro e lubrificador, que preparam o ar antes do circuito.",
     family: "alimentacao",
     width: 228,
     height: 120,
@@ -178,28 +175,28 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   cylinderSingle: {
     type: "cylinderSingle",
     name: "Cilindro de simples ação",
-    short: "Simples ação",
     description:
       "Avança com ar na câmara traseira e retorna por mola quando a linha é despressurizada.",
     family: "atuacao",
     width: 242,
     height: 100,
-    ports: [pneumaticPort("A", "2", 40, 100, "work")],
+    ports: [pneumaticPort("A", "traseira", 40, 100, "work")],
   },
   cylinderDouble: {
     type: "cylinderDouble",
     name: "Cilindro de dupla ação",
-    short: "Dupla ação",
     description: "Avança e recua por ar comprimido, com pressão alternada entre as duas câmaras.",
     family: "atuacao",
     width: 242,
     height: 100,
-    ports: [pneumaticPort("A", "2", 40, 100, "work"), pneumaticPort("B", "4", 168, 100, "work")],
+    ports: [
+      pneumaticPort("A", "traseira", 40, 100, "work"),
+      pneumaticPort("B", "dianteira", 168, 100, "work"),
+    ],
   },
   rotaryMotor: {
     type: "rotaryMotor",
     name: "Motor pneumático",
-    short: "Motor",
     description: "Motor pneumático com apenas um sentido de rotação.",
     family: "atuacao",
     width: 132,
@@ -209,7 +206,6 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   rotaryOscillator: {
     type: "rotaryOscillator",
     name: "Motor pneumático reversível",
-    short: "Motor reversível",
     description: "Motor pneumático com dois sentidos de rotação, conforme a entrada pressurizada.",
     family: "atuacao",
     width: 132,
@@ -219,7 +215,6 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   rotaryCylinder: {
     type: "rotaryCylinder",
     name: "Cilindro pneumático rotativo",
-    short: "Cilindro rotativo",
     description:
       "Atuador pneumático de movimento angular limitado, comandado alternadamente pelas portas 2 e 4.",
     family: "atuacao",
@@ -229,11 +224,10 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   },
   sensor: {
     type: "sensor",
-    name: "Válvula 3/2 de fim de curso",
-    short: "Fim de curso",
+    name: "Fim de curso (válvula 3/2 com rolete)",
     description:
-      "Válvula de sinal 3/2 acionada mecanicamente pelo cilindro. Gera um sinal pneumático pela porta 2.",
-    family: "sinal",
+      "Válvula 3/2 com rolete, acionada pelo cilindro escolhido no painel. Envia sinal pela porta 2 quando ele chega à posição definida.",
+    family: "comando",
     width: 148,
     height: 110,
     ports: [
@@ -245,78 +239,71 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   exhaust: {
     type: "exhaust",
     name: "Escape para a atmosfera",
-    short: "Escape",
-    description:
-      "Silenciador de exaustão. Liga uma via de escape à atmosfera, descarregando a linha.",
-    family: "alimentacao",
+    description: "Descarrega o ar da linha diretamente para a atmosfera.",
+    family: "fluxo",
     // bem menor que os demais componentes: é só o triângulo de exaustão
     width: 36,
     height: 42,
-    ports: [pneumaticPort("R", "3", 18, 0, "exhaust")],
+    ports: [pneumaticPort("R", "", 18, 0, "exhaust")],
   },
   silencer: {
     type: "silencer",
     name: "Silenciador pneumático",
-    short: "Silenciador",
     description:
       "Reduz o ruído da descarga de ar por meio de chicanas internas, sem impedir a exaustão para a atmosfera.",
-    family: "alimentacao",
+    family: "fluxo",
     width: 44,
     height: 24,
     ports: [pneumaticPort("R", "", 0, 12, "exhaust")],
   },
   valveOr: {
     type: "valveOr",
-    name: "Válvula alternadora (OU)",
-    short: "Elemento OU",
+    name: "Elemento OU (válvula alternadora)",
     description:
-      "Recebe sinais em 1 e 1' e envia o de maior pressão para 2. Só falta sinal em 2 quando as duas entradas estão despressurizadas.",
+      "Recebe sinais nas duas entradas 1 e envia o de maior pressão para 2. Só falta sinal em 2 quando as duas entradas estão despressurizadas.",
     family: "sinal",
     width: 120,
     height: 110,
     ports: [
-      pneumaticPort("A", "A", 60, 0, "work"),
-      pneumaticPort("P1", "X", 0, 56, "supply"),
-      pneumaticPort("P2", "Y", 120, 56, "supply"),
+      pneumaticPort("A", "2", 60, 0, "work"),
+      pneumaticPort("P1", "1", 0, 56, "supply"),
+      pneumaticPort("P2", "1", 120, 56, "supply"),
     ],
   },
   valveAnd: {
     type: "valveAnd",
-    name: "Válvula de simultaneidade (E)",
-    short: "Elemento E",
+    name: "Elemento E (válvula de simultaneidade)",
     description:
-      "Só envia sinal para 2 quando as duas entradas 1 e 1' estão pressurizadas ao mesmo tempo. Usada em comando bimanual de segurança.",
+      "Só envia sinal para 2 quando as duas entradas 1 estão pressurizadas ao mesmo tempo. Usada em comando bimanual de segurança.",
     family: "sinal",
     width: 120,
     height: 110,
     ports: [
-      pneumaticPort("A", "A", 60, 0, "work"),
-      pneumaticPort("P1", "P", 0, 56, "supply"),
-      pneumaticPort("P2", "P", 120, 56, "supply"),
+      pneumaticPort("A", "2", 60, 0, "work"),
+      pneumaticPort("P1", "1", 0, 56, "supply"),
+      pneumaticPort("P2", "1", 120, 56, "supply"),
     ],
   },
   valveTimer: {
     type: "valveTimer",
     name: "Válvula temporizadora",
-    short: "Temporizadora",
     description:
       "Retarda o sinal pneumático: a saída 2 só é liberada depois do tempo ajustado com sinal presente em 12.",
     family: "sinal",
-    width: 168,
+    width: 212,
     height: 129,
     ports: [
-      pneumaticPort("A", "2", 104, 0, "work"),
+      pneumaticPort("A", "2", 140, 0, "work"),
       pneumaticPort("Z", "12", 0, 61, "control"),
-      pneumaticPort("P", "1", 90, 129, "supply"),
-      pneumaticPort("R", "3", 120, 112, "exhaust"),
+      pneumaticPort("P", "1", 132, 129, "supply"),
+      pneumaticPort("R", "3", 152, 112, "exhaust"),
     ],
   },
   checkValve: {
     type: "checkValve",
     name: "Válvula de retenção",
-    short: "Retenção",
     description: "Permite a passagem do ar em um sentido e bloqueia o sentido contrário.",
-    family: "sinal",
+    family: "fluxo",
     width: 120,
     height: 72,
     ports: [pneumaticPort("P", "1", 0, 36, "supply"), pneumaticPort("A", "2", 120, 36, "work")],
@@ -324,10 +311,9 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   quickExhaust: {
     type: "quickExhaust",
     name: "Válvula de escape rápido",
-    short: "Escape rápido",
     description:
       "Descarrega a câmara do cilindro direto para a atmosfera pela via 3, acelerando o movimento.",
-    family: "atuacao",
+    family: "fluxo",
     width: 160,
     height: 100,
     ports: [
@@ -338,24 +324,31 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
   },
   throttleOneWay: {
     type: "throttleOneWay",
-    name: "Reguladora de fluxo unidirecional",
-    short: "Fluxo unidirecional",
+    name: "Controle de fluxo unidirecional",
     description:
       "Estrangula o ar em um sentido e libera passagem plena no outro, pela retenção em paralelo. Controla a velocidade do cilindro.",
-    family: "atuacao",
+    family: "fluxo",
     width: 132,
     height: 96,
     ports: [pneumaticPort("P", "1", 0, 48, "supply"), pneumaticPort("A", "2", 132, 48, "work")],
   },
   throttle: {
     type: "throttle",
-    name: "Reguladora de fluxo bidirecional",
-    short: "Fluxo bidirecional",
+    name: "Controle de fluxo bidirecional",
     description: "Estrangula a passagem nos dois sentidos, com ajuste único de abertura.",
-    family: "atuacao",
+    family: "fluxo",
     width: 120,
     height: 84,
     ports: [pneumaticPort("P", "1", 0, 42, "supply"), pneumaticPort("A", "2", 120, 42, "work")],
+  },
+  junction: {
+    type: "junction",
+    name: "Emenda",
+    description: "União de três ou mais mangueiras em um ponto da linha.",
+    family: "fluxo",
+    width: 12,
+    height: 12,
+    ports: [pneumaticPort("P", "de emenda", 6, 6, "work")],
   },
 };
 
@@ -368,6 +361,16 @@ const PNEUMATIC_PILOTS = new Set<ActuationType>([
 
 export const hasPneumaticPilot = (type: ActuationType | undefined) =>
   type !== undefined && PNEUMATIC_PILOTS.has(type);
+
+export const isSpring = (type: ActuationType | undefined) =>
+  type === "mola" || type === "centragemMolas";
+
+/** Comando que a pessoa aciona clicando na válvula. */
+export const isDirectCommand = (type: ActuationType | undefined) =>
+  type !== undefined &&
+  !isSpring(type) &&
+  !hasPneumaticPilot(type) &&
+  !type.toLowerCase().includes("solenoide");
 
 /*
  * Distância da porta de piloto até a borda da caixa.
@@ -387,6 +390,31 @@ const pilotOffset = (type: ActuationType | undefined) => {
   }
 };
 
+export type DirectionalValve = "valve32" | "valve42" | "valve52" | "valve53";
+
+/** Onde os comandos encostam no corpo da válvula: paredes laterais e altura. */
+export const VALVE_COMMANDS: Record<DirectionalValve, { left: number; right: number; y: number }> =
+  {
+    valve32: { left: 72, right: 176, y: 61 },
+    valve42: { left: 100, right: 252, y: 61 },
+    valve52: { left: 72, right: 224, y: 61 },
+    // na 5/3 as molas de centragem ficam em cima e os comandos embaixo
+    valve53: { left: 110, right: 338, y: 76 },
+  };
+
+export function isDirectionalValve(type: ComponentType): type is DirectionalValve {
+  return type in VALVE_COMMANDS;
+}
+
+/**
+ * Número do piloto de cada lado. O sinal em 12 liga 1 a 2 e o sinal em 14 liga
+ * 1 a 4. Nas válvulas com porta 4, o 14 fica à esquerda, como no material do
+ * SENAI. Na 3/2 o 12 aciona e o 14 faz o retorno.
+ */
+export function pilotPorts(type: DirectionalValve): { left: "12" | "14"; right: "12" | "14" } {
+  return type === "valve32" ? { left: "12", right: "14" } : { left: "14", right: "12" };
+}
+
 export function componentSize(comp: PlacedComponent) {
   const def = CATALOG[comp.type];
   const quarterTurn = comp.orientation === 90 || comp.orientation === 270;
@@ -394,6 +422,30 @@ export function componentSize(comp: PlacedComponent) {
     width: quarterTurn ? def.height : def.width,
     height: quarterTurn ? def.width : def.height,
   };
+}
+
+/**
+ * Lugar para um componente inserido por clique: a primeira posição livre a
+ * partir do canto da bancada, para um não nascer em cima do outro.
+ */
+export function freePosition(circuit: Circuit, type: ComponentType): { x: number; y: number } {
+  const { width, height } = CATALOG[type];
+  const gap = 24;
+  const overlaps = (x: number, y: number) =>
+    circuit.components.some((other) => {
+      const size = componentSize(other);
+      return (
+        x < other.x + size.width + gap &&
+        other.x < x + width + gap &&
+        y < other.y + size.height + gap &&
+        other.y < y + height + gap
+      );
+    });
+  for (let y = 96; ; y += 48) {
+    for (let x = 96; x <= 720; x += 48) {
+      if (!overlaps(x, y)) return { x, y };
+    }
+  }
 }
 
 /** Transformação CSS aplicada ao glifo original dentro da caixa transformada. */
@@ -411,48 +463,96 @@ export function componentTransform(comp: PlacedComponent): string {
   }
 }
 
+/** Lado para o qual a porta aponta, antes de girar ou espelhar o componente. */
+const portSide = (comp: PlacedComponent, port: PortDef): [-1 | 0 | 1, -1 | 0 | 1] => {
+  const { width, height } = CATALOG[comp.type];
+  if (comp.type === "junction") return [0, 0];
+  const sideways =
+    port.kind === "control" || Math.min(port.x, width - port.x) < Math.min(port.y, height - port.y);
+  if (sideways) return [port.x < width / 2 ? -1 : 1, 0];
+  return [0, port.y < height / 2 ? -1 : 1];
+};
+
+const opposite = (side: -1 | 0 | 1) => (side === 0 ? 0 : side === 1 ? -1 : 1);
+
 const transformPort = (comp: PlacedComponent, port: PortDef): PortDef => {
   const def = CATALOG[comp.type];
+  let [dx, dy] = portSide(comp, port);
+  if (comp.mirroredX) dx = opposite(dx);
+  if (comp.mirroredY) dy = opposite(dy);
   let x = comp.mirroredX ? def.width - port.x : port.x;
   let y = comp.mirroredY ? def.height - port.y : port.y;
   switch (comp.orientation ?? 0) {
     case 90:
       [x, y] = [def.height - y, x];
+      [dx, dy] = [opposite(dy), dx];
       break;
     case 180:
       [x, y] = [def.width - x, def.height - y];
+      [dx, dy] = [opposite(dx), opposite(dy)];
       break;
     case 270:
       [x, y] = [y, def.width - x];
+      [dx, dy] = [dy, opposite(dx)];
       break;
   }
-  return { ...port, x, y };
+  return { ...port, x, y, dx, dy };
 };
 
 /** Retorna portas visíveis já espelhadas/rotacionadas. */
 export function portsForComponent(comp: PlacedComponent): PortDef[] {
   const ports = [...CATALOG[comp.type].ports];
-  if (comp.type === "valve32" || comp.type === "valve52") {
+  if (isDirectionalValve(comp.type)) {
+    const { left, right, y } = VALVE_COMMANDS[comp.type];
+    const pilots = pilotPorts(comp.type);
     if (hasPneumaticPilot(comp.actuation)) {
-      ports.push(pneumaticPort("12", "12", 72 - pilotOffset(comp.actuation), 61, "control"));
+      const x = left - pilotOffset(comp.actuation);
+      ports.push(pneumaticPort(pilots.left, pilots.left, x, y, "control"));
     }
     if (hasPneumaticPilot(comp.returnType)) {
-      const rightEdge = comp.type === "valve32" ? 176 : 224;
-      ports.push(
-        pneumaticPort("14", "14", rightEdge + pilotOffset(comp.returnType), 61, "control"),
-      );
+      const x = right + pilotOffset(comp.returnType);
+      ports.push(pneumaticPort(pilots.right, pilots.right, x, y, "control"));
     }
+  }
+  if (comp.type === "cylinderSingle" && comp.springAction === "avancoMola") {
+    // com avanço por mola, o ar entra pela frente (Quadro 6 do SENAI)
+    return [pneumaticPort("A", "dianteira", 168, 100, "work")].map((port) =>
+      transformPort(comp, port),
+    );
   }
   return ports.map((port) => transformPort(comp, port));
 }
 
 export const FAMILIES: { id: ComponentDef["family"]; label: string }[] = [
   { id: "alimentacao", label: "Elementos de alimentação" },
-  { id: "comando", label: "Comando" },
-  { id: "atuacao", label: "Atuação" },
-  { id: "sinal", label: "Sinais pneumáticos" },
+  { id: "comando", label: "Válvulas direcionais" },
+  { id: "atuacao", label: "Atuadores" },
+  { id: "fluxo", label: "Controle de fluxo e escape" },
+  { id: "sinal", label: "Lógica e temporização" },
 ];
 
+/** Componentes do menu e da Biblioteca. A emenda nasce na própria mangueira. */
 export const CATALOG_LIST = Object.values(CATALOG).filter(
-  (component) => component.type !== "sensor",
+  (component) => component.type !== "junction",
 );
+
+/**
+ * Aparência inicial de um item do menu. O fim de curso é uma válvula 3/2 com
+ * rolete; o antigo componente próprio só existe em projetos salvos.
+ */
+export function initialVariant(
+  type: ComponentType,
+): Pick<PlacedComponent, "type" | "actuation" | "returnType" | "trigger"> {
+  switch (type) {
+    case "sensor":
+      return { type: "valve32", actuation: "rolete", returnType: "mola", trigger: "extended" };
+    case "valve32":
+    case "valve42":
+    case "valve52":
+      return { type, actuation: "botao", returnType: "mola" };
+    case "valve53":
+      return { type, actuation: "pilotoSimples", returnType: "pilotoSimples" };
+    default:
+      return { type };
+  }
+}

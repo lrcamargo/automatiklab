@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CATALOG } from "./catalog";
 import { sanitizeCircuit } from "./circuit";
+import { updateLegacyValves } from "./legacyValves";
 import { convertLegacyPressure, hasAmbiguousPressure } from "./pressure";
 import type { Circuit, PlacedComponent } from "./types";
 
@@ -115,12 +116,12 @@ function stripUndefined<T extends object>(value: T): T {
 }
 
 function toCircuit(parsed: z.infer<typeof circuitSchema>): Circuit {
-  return {
+  return updateLegacyValves({
     components: parsed.components.map((component) =>
       convertLegacyPressure(stripUndefined(component) as PlacedComponent),
     ),
     tubes: parsed.tubes.map((tube) => stripUndefined(tube)),
-  } as Circuit;
+  } as Circuit);
 }
 
 /**

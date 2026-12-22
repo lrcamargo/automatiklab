@@ -1,4 +1,4 @@
-import { CATALOG, hasPneumaticPilot } from "@/lib/pneumatics/catalog";
+import { CATALOG, hasPneumaticPilot, isDirectionalValve, isSpring } from "@/lib/pneumatics/catalog";
 import {
   MAX_PRESSURE,
   MIN_PRESSURE,
@@ -9,7 +9,7 @@ import {
   type PressureUnit,
 } from "@/lib/pneumatics/pressure";
 import { setPressureUnit, usePressureUnit } from "@/lib/pneumatics/usePressureUnit";
-import { isLimitSwitch } from "@/lib/pneumatics/circuit";
+import { isLimitSwitch, portName } from "@/lib/pneumatics/circuit";
 import { ACTUATIONS, ACTUATION_GROUPS } from "@/lib/pneumatics/types";
 import type { Circuit, PlacedComponent, RuntimeState } from "@/lib/pneumatics/types";
 import { useState } from "react";
@@ -64,6 +64,20 @@ function PressureInput({ value, unit, min, onChange }: PressureInputProps) {
   );
 }
 
+/** Outra ponta de uma mangueira; peças sem identificação aparecem pelo nome. */
+function describeRemote(component: PlacedComponent, portId: string) {
+  switch (component.type) {
+    case "junction":
+      return "emenda";
+    case "exhaust":
+      return "escape";
+    case "silencer":
+      return "silenciador";
+    default:
+      return `${component.label}, ${portName(component, portId)}`;
+  }
+}
+
 export function PropertiesPanel({
   circuit,
   selected,
@@ -81,8 +95,12 @@ export function PropertiesPanel({
         <p>Selecione um componente na bancada para editar rótulo, acionamento e parâmetros.</p>
         <div className="mt-4 rounded-sm border border-border bg-surface p-3 text-xs leading-relaxed">
           <strong className="text-foreground">Como conectar:</strong> clique em uma porta e depois
-          na porta de destino para criar a mangueira. Clique duas vezes na mesma porta para
+          na porta de destino para criar a mangueira. Clique de novo na mesma porta ou use Esc para
           cancelar.
+        </div>
+        <div className="mt-2 rounded-sm border border-border bg-surface p-3 text-xs leading-relaxed">
+          <strong className="text-foreground">Como emendar:</strong> clique em uma porta e depois em
+          qualquer ponto de uma mangueira. Para sair da mangueira, selecione-a e use o botão +.
         </div>
         <div className="mt-2 rounded-sm border border-border bg-surface p-3 text-xs leading-relaxed">
           <strong className="text-foreground">Como remover:</strong> clique em um componente ou em
@@ -299,7 +317,7 @@ export function PropertiesPanel({
         </div>
       )}
 
-      {(selected.type === "valve32" || selected.type === "valve52") && (
+      {isDirectionalValve(selected.type) && (
         <>
           <div>
             <label className={labelClass} htmlFor="actuation">
@@ -326,7 +344,7 @@ export function PropertiesPanel({
           </div>
           <div>
             <label className={labelClass} htmlFor="returnType">
-              Retorno (lado direito)
+              {selected.type === "valve53" ? "Acionamento" : "Retorno"} (lado direito)
             </label>
             <select
               id="returnType"
@@ -350,11 +368,14 @@ export function PropertiesPanel({
         </>
       )}
 
-      {(selected.type === "valve32" || selected.type === "valve52") &&
+      {isDirectionalValve(selected.type) &&
         (hasPneumaticPilot(selected.actuation) || hasPneumaticPilot(selected.returnType)) && (
           <div className="rounded-sm border border-primary/40 bg-primary/5 p-3 text-xs leading-relaxed text-muted-foreground">
-            O acionamento pneumático cria as portas de pilotagem 14 e/ou 12. Conecte a saída 2 da
-            válvula de sinal diretamente à porta piloto correspondente.
+            O sinal em 12 liga 1 a 2.{" "}
+            {selected.type === "valve32"
+              ? "O sinal em 14 faz o retorno."
+              : "O sinal em 14 liga 1 a 4."}{" "}
+            Conecte a saída 2 da válvula de sinal à porta piloto correspondente.
           </div>
         )}
 
@@ -365,8 +386,10 @@ export function PropertiesPanel({
         </div>
       )}
 
-      {(selected.type === "valve32" || selected.type === "valve52") &&
-        selected.actuation === "botao" && (
+      {isDirectionalValve(selected.type) &&
+        selected.type !== "valve53" &&
+        selected.actuation === "botao" &&
+        isSpring(selected.returnType) && (
           <div>
             <label className={labelClass} htmlFor="mode">
               Modo
@@ -374,7 +397,7 @@ export function PropertiesPanel({
             <select
               id="mode"
               className={fieldClass}
-              value={selected.momentary ? "pulso" : "trava"}
+              value={selected.momentary === false ? "trava" : "pulso"}
               onChange={(event) => onChange({ momentary: event.target.value === "pulso" })}
             >
               <option value="pulso">Momentâneo (pulso)</option>
@@ -601,13 +624,14 @@ export function PropertiesPanel({
                   className="flex items-center justify-between gap-2 rounded-sm border border-border px-2 py-1.5 font-mono text-[11px]"
                 >
                   <span className="min-w-0 truncate text-muted-foreground">
-                    {localPort} → {remoteComponent?.label ?? "?"}:{remote.portId}
+                    {portName(selected, localPort)} →{" "}
+                    {remoteComponent ? describeRemote(remoteComponent, remote.portId) : "?"}
                   </span>
                   <button
                     type="button"
                     onClick={() => onDeleteTube(tube.id)}
                     className="shrink-0 text-destructive hover:underline"
-                    aria-label={`Remover conexão da porta ${localPort}`}
+                    aria-label={`Remover mangueira: ${portName(selected, localPort)}`}
                   >
                     remover
                   </button>

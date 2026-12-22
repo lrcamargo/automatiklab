@@ -39,11 +39,21 @@ describe("motor pneumático topológico", () => {
     expect(released.actuated["v1"]).toBe(false);
   });
 
+  it("começa com o cilindro recuado e só avança com o botão", () => {
+    const circuit = basicCircuit();
+    const cylinder = circuit.components.find((component) => component.id === "cil1")!;
+    const idle = solveCircuit(circuit, runtime());
+    expect(strokeDirection(cylinder, idle)).toBe(-1);
+    expect(stepStrokes(circuit, runtime(), idle, 1)["cil1"]).toBe(0);
+    const commanded = solveCircuit(circuit, runtime({ signals: { s1: true } }));
+    expect(strokeDirection(cylinder, commanded)).toBe(1);
+  });
+
   it("comuta a válvula 5/2 e pressuriza a câmara correspondente", () => {
     const circuit = basicCircuit();
     const commanded = solveCircuit(circuit, runtime({ signals: { s1: true } }));
 
-    expect(commanded.actuated["v1"]).toBe(false);
+    expect(commanded.actuated["v1"]).toBe(true);
     expect(commanded.pressurized.has(portKey("cil1", "A"))).toBe(true);
     expect(commanded.pressurized.has(portKey("cil1", "B"))).toBe(false);
   });

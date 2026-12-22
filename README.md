@@ -25,20 +25,24 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
 
 ## O que já funciona
 
-- Bancada com grade, alinhamento visual de portas afastadas sem aproximar os componentes, rotação, espelhamento e exclusão.
-- Biblioteca e paleta expansível com alimentação ideal, compressores fixo e ajustável, unidades
+- Bancada com grade, rotação, espelhamento e exclusão. Ao arrastar, a porta se encaixa na coluna e na
+  altura das portas vizinhas, com guias visuais, sem encostar um componente no outro.
+- Emendas em T: uma mangueira pode começar ou terminar em qualquer ponto de outra. As linhas de
+  pilotagem aparecem tracejadas.
+- Biblioteca e menu de componentes com símbolo e nome completo: alimentação ideal, compressores fixo e ajustável, unidades
   de preparação de ar, válvula de partida, bloco distribuidor, escape para a atmosfera,
   válvulas direcionais 3/2, 4/2, 5/2 e 5/3, cilindros de simples e dupla ação,
   cilindro rotativo, motores pneumáticos simples e reversível, elementos lógicos, temporizadora,
-  contador, retenção, escape rápido e reguladoras de fluxo.
-- Os cartões da Biblioteca mostram miniaturas dos símbolos já validados; ao clicar, abrem um
+  contador, retenção, escape rápido e controles de fluxo.
+- Os cartões da Biblioteca mostram miniaturas dos símbolos; ao clicar, abrem um
   modal com desenho ampliado e grupos de informação sobre função, aplicação industrial e conexões.
-  Itens ainda não aprovados permanecem identificados como revisão visual.
-- Fim de curso: a válvula 3/2 com rolete pode ser ligada a um cilindro e comutar sozinha no avanço ou
+  Itens ainda não aprovados aparecem com o aviso “Símbolo em conferência”.
+- Fim de curso: item próprio no menu, que insere a válvula 3/2 com rolete. Ela pode ser ligada a um cilindro e comutar sozinha no avanço ou
   no recuo, o que permite ciclos automáticos.
-- Acionamentos configuráveis nas válvulas 3/2 e 5/2: botão, alavanca, pedal, rolete, mola, piloto
+- Acionamentos configuráveis nas válvulas 3/2, 4/2, 5/2 e 5/3: botão, alavanca, pedal, rolete, mola, piloto
   e servo-piloto. Solenoides estão disponíveis só como desenho.
-- Pilotagem pneumática pelas portas 12 e 14, com memória nas válvulas 5/2 de duplo piloto.
+- Pilotagem pneumática pelas portas 12 e 14, com memória nas válvulas de duplo piloto. O 12 liga 1 a 2
+  e o 14 liga 1 a 4; nas válvulas com porta 4, o 14 fica à esquerda, como no material do SENAI.
 - Propagação topológica de alimentação e escape, movimento dos cilindros, detecção de conflito
   e validação das portas obrigatórias antes de iniciar a simulação.
 - Pressão em MPa, bar, kPa ou psi, à escolha no painel de propriedades. O arquivo guarda sempre MPa,
@@ -48,17 +52,15 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
   exportar/importar em `.json`.
 - Proteção do trabalho: aviso antes de trocar um circuito com alterações, recuperação do circuito
   não salvo e confirmação ao excluir um projeto.
-- Bancada inicia limpa; o menu **Exemplos** oferece primeiro o circuito de simples ação e depois
-  o de dupla ação. Ao carregar, o circuito é centralizado automaticamente na área visível.
+- Bancada inicia limpa; o menu **Exemplos** traz simples ação, dupla ação
+  e um ciclo automático com fins de curso. Ao carregar, o circuito é enquadrado na área visível.
 - Circuitos de exemplo e testes automatizados do núcleo pneumático.
 
 ## Limitações conhecidas
 
-- As válvulas 4/2 e 5/3 têm símbolo e portas, mas ainda não comutam na bancada
-  ([#28](https://github.com/lrcamargo/automatiklab/issues/28)).
 - A retenção ainda deixa o ar passar nos dois sentidos ([#31](https://github.com/lrcamargo/automatiklab/issues/31)).
-- O botão com trava se comporta como momentâneo ([#32](https://github.com/lrcamargo/automatiklab/issues/32)).
-- O rolete escamoteável ainda responde só ao clique, e falta um exemplo pronto de ciclo automático ([#41](https://github.com/lrcamargo/automatiklab/issues/41), [#42](https://github.com/lrcamargo/automatiklab/issues/42)).
+- O botão momentâneo solta sozinho depois de 0,7 s, em vez de acompanhar o clique ([#32](https://github.com/lrcamargo/automatiklab/issues/32)).
+- O rolete escamoteável ainda responde só ao clique ([#42](https://github.com/lrcamargo/automatiklab/issues/42)).
 - Vazão, volume e obstrução são gravados no projeto, mas ainda não afetam a simulação
   ([#59](https://github.com/lrcamargo/automatiklab/issues/59)).
 - A montagem exige tela de computador ([#46](https://github.com/lrcamargo/automatiklab/issues/46)).
@@ -107,7 +109,9 @@ As principais camadas ficam em `src/lib/pneumatics`:
 | ------------------ | --------------------------------------------------------------------------- |
 | `types.ts`         | Tipos de componente, portas e estado de runtime                             |
 | `catalog.ts`       | Dimensões, famílias e coordenadas das portas de cada símbolo                |
-| `circuit.ts`       | Modelo do circuito, rotas das mangueiras, rótulos técnicos e validações     |
+| `circuit.ts`       | Modelo do circuito, ligações, rótulos técnicos e validações                 |
+| `routing.ts`       | Traçado das mangueiras, emendas em T e alinhamento de portas                |
+| `legacyValves.ts`  | Ajuste dos pilotos em projetos antigos                                      |
 | `engine.ts`        | Solucionador topológico, posições das válvulas, temporizadores e contadores |
 | `presets.ts`       | Circuitos de exemplo                                                        |
 | `useSimulation.ts` | Laço de simulação em React                                                  |

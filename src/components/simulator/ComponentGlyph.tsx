@@ -1,12 +1,15 @@
+import { useId } from "react";
 import { formatPressure } from "@/lib/pneumatics/pressure";
 import { usePressureUnit } from "@/lib/pneumatics/usePressureUnit";
-import { CATALOG, portsForComponent } from "@/lib/pneumatics/catalog";
+import { CATALOG, VALVE_COMMANDS, isSpring, portsForComponent } from "@/lib/pneumatics/catalog";
 import type { ActuationType, PlacedComponent } from "@/lib/pneumatics/types";
 
 interface GlyphProps {
   comp: PlacedComponent;
   stroke: number;
   actuated: boolean;
+  /** 5/3 na posição da direita */
+  actuatedRight?: boolean;
   signal: boolean;
   pressurizedPorts: Set<string>;
   /** contador pneumático: leitura atual do mostrador */
@@ -22,14 +25,22 @@ const baseLine = "fill-none stroke-steel";
  * fluxo — nunca em cotovelo.
  */
 function FlowArrow({ d, active = false }: { d: string; active?: boolean }) {
+  // cada seta leva a própria ponta: uma ponta compartilhada some na impressão,
+  // porque a original fica na bancada, que não é impressa
+  const head = `flow-arrow-${useId().replace(/\W/g, "")}`;
   return (
-    <path
-      d={d}
-      className={active ? "fill-none stroke-air" : baseLine}
-      strokeWidth={2}
-      strokeLinecap="butt"
-      markerEnd="url(#component-flow-arrow)"
-    />
+    <g>
+      <marker id={head} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+        <path d="M0 0 L5 2.5 L0 5 Z" className={active ? "fill-air" : "fill-steel"} />
+      </marker>
+      <path
+        d={d}
+        className={active ? "fill-none stroke-air" : baseLine}
+        strokeWidth={2}
+        strokeLinecap="butt"
+        markerEnd={`url(#${head})`}
+      />
+    </g>
   );
 }
 
@@ -104,8 +115,13 @@ function ActuationSymbol({
     width: w,
     height: h,
   });
-  const stem = (from: number, to: number) => (
-    <path d={`M${p(from)} L${p(to)}`} className={cls} strokeWidth={1.8} />
+  /** haste dupla que liga o acionamento manual ao corpo da válvula */
+  const doubleStem = (to: number) => (
+    <path
+      d={`M${p(0, -5)} L${p(to, -5)} M${p(0, 5)} L${p(to, 5)}`}
+      className={cls}
+      strokeWidth={1.8}
+    />
   );
 
   const spring = (d0: number) => (
@@ -116,12 +132,8 @@ function ActuationSymbol({
     />
   );
 
-  /*
-   * Piloto pneumático (Quadro 13). O triângulo aponta para a válvula.
-   * `external` desenha o traço de ligação que caracteriza o piloto positivo
-   * EXTERNO; o piloto interno (servo-piloto) encosta direto na caixa.
-   */
-  const pilot = (d0: number, external = true) => {
+  /** Piloto pneumático (Quadro 13): triângulo apontado para a válvula e o traço de ligação. */
+  const pilot = (d0: number) => {
     const tip = px(d0);
     const back = px(d0 + 16);
     return (
@@ -131,7 +143,7 @@ function ActuationSymbol({
           className={soft}
           strokeWidth={1.6}
         />
-        {external && <path d={`M${p(d0 + 16)} L${p(d0 + 23)}`} className={cls} strokeWidth={1.6} />}
+        <path d={`M${p(d0 + 16)} L${p(d0 + 23)}`} className={cls} strokeWidth={1.6} />
       </g>
     );
   };
@@ -189,17 +201,14 @@ function ActuationSymbol({
     </g>
   );
 
-  const manualOverride = (d0: number) => (
+  /** pré-comando do servo-piloto: caixa com o triângulo apontado para a válvula */
+  const servoBox = (d0: number) => (
     <g>
+      <rect {...rectAt(d0, 22, 24)} className={soft} strokeWidth={1.8} />
       <path
-        d={`M${p(d0, -10)} L${p(d0 + 18, -10)} M${p(d0, 10)} L${p(d0 + 18, 10)}`}
+        d={`M${p(d0 + 22, -12)} L${p(d0 + 6)} L${p(d0 + 22, 12)}`}
         className={cls}
-        strokeWidth={1.5}
-      />
-      <path
-        d={`M${p(d0 + 5, -10)} L${p(d0 + 5, 10)} M${p(d0 + 13, -10)} L${p(d0 + 13, 10)}`}
-        className={cls}
-        strokeWidth={1.3}
+        strokeWidth={1.6}
       />
     </g>
   );
@@ -210,42 +219,37 @@ function ActuationSymbol({
       return <g>{spring(2)}</g>;
     case "centragemMolas":
       return <g>{spring(2)}</g>;
+    // Acionamento geral (manutenção): haste dupla com a barra na ponta.
     case "manual":
       return (
         <g>
-          {stem(1, 34)}
-          <path d={`M${p(34, -11)} L${p(34, 11)}`} className={cls} strokeWidth={2.2} />
+          {doubleStem(26)}
+          <path d={`M${p(26, -12)} L${p(26, 12)}`} className={cls} strokeWidth={1.8} />
         </g>
       );
-    /*
-     * Alavanca (Quadro 10): haste horizontal encostada na válvula, trecho
-     * vertical curto e um pequeno círculo VAZADO no topo.
-     */
+    // Alavanca: haste dupla e, na ponta, o braço vertical com a esfera no topo.
     case "alavanca":
       return (
         <g>
-          {stem(1, 30)}
-          <path d={`M${p(30)} L${p(30, -20)}`} className={cls} strokeWidth={1.8} />
-          <circle
-            cx={px(30)}
-            cy={y - 26}
-            r={5}
-            className="fill-none stroke-steel"
-            strokeWidth={1.6}
-          />
+          {doubleStem(26)}
+          <path d={`M${p(26, 5)} L${p(26, -15)}`} className={cls} strokeWidth={1.8} />
+          <circle cx={px(26)} cy={y - 20} r={5} className={cls} strokeWidth={1.8} />
         </g>
       );
-    /*
-     * Pedal (Quadro 10): a placa é formada por DUAS LINHAS PARALELAS
-     * levemente inclinadas, fechadas por uma aresta à esquerda.
-     */
+    // Pedal: haste dupla e a placa inclinada, dobrada na parte de cima.
     case "pedal":
       return (
         <g>
-          {stem(1, 12)}
-          <path d={`M${p(12, -16)} L${p(42, -9)}`} className={cls} strokeWidth={1.8} />
-          <path d={`M${p(12, -4)} L${p(42, 2)}`} className={cls} strokeWidth={1.8} />
-          <path d={`M${p(12, -16)} L${p(12, -4)}`} className={cls} strokeWidth={1.8} />
+          <path
+            d={`M${p(0, -5)} L${p(25, -5)} M${p(0, 5)} L${p(28, 5)}`}
+            className={cls}
+            strokeWidth={1.8}
+          />
+          <path
+            d={`M${p(32, -17)} L${p(22, -14)} L${p(32, 17)}`}
+            className={cls}
+            strokeWidth={1.8}
+          />
         </g>
       );
     /*
@@ -271,40 +275,33 @@ function ActuationSymbol({
     case "rolete":
       return (
         <g>
-          <path
-            d={`M${p(1, -9)} L${p(29, -9)} M${p(1, 9)} L${p(29, 9)} M${p(1, -9)} L${p(1, 9)}`}
-            className={cls}
-            strokeWidth={1.8}
-          />
+          {doubleStem(24)}
           {roller(29)}
         </g>
       );
     /*
-     * Rolete articulado / escamoteável (Quadro 11): dois círculos vazados
-     * ligados por um braço inclinado, com a seta horizontal no topo indicando
-     * o único sentido em que ele aciona.
+     * Rolete escamoteável: a haste termina em uma articulação, e dela desce o
+     * braço com o rolete. A seta indica o único sentido em que ele aciona.
      */
     case "roleteEscamoteavel":
       return (
         <g>
           <path
-            d={`M${p(1, -9)} L${p(20, -9)} M${p(1, 9)} L${p(20, 9)} M${p(1, -9)} L${p(1, 9)}`}
+            d={`M${p(0, -5)} L${p(26, -5)} M${p(0, 5)} L${p(26, 5)}`}
             className={cls}
             strokeWidth={1.8}
           />
           <path
-            d={`M${p(16, -4)} L${p(36, -24)} M${p(24, 4)} L${p(44, -16)}`}
+            d={`M${p(24, -3)} L${p(38, 17)} M${p(33, 3)} L${p(46, 21)}`}
             className={cls}
             strokeWidth={1.8}
           />
-          {roller(20)}
-          {roller(40, y - 20)}
-          <path d={`M${p(18, -30)} L${p(44, -30)}`} className={cls} strokeWidth={1.5} />
+          <circle cx={px(29)} cy={y} r={5.5} className={soft} strokeWidth={1.8} />
+          {roller(43, y + 20)}
           <path
-            d={`M${p(38, -34)} L${p(44, -30)} L${p(38, -26)}`}
+            d={`M${p(20, -18)} L${p(44, -18)} M${p(38, -22)} L${p(44, -18)} L${p(38, -14)}`}
             className={cls}
             strokeWidth={1.4}
-            fill="none"
           />
         </g>
       );
@@ -323,24 +320,43 @@ function ActuationSymbol({
     case "pilotoDuplo":
       return <g>{pilot(1)}</g>;
     /*
-     * Servo-piloto = piloto positivo INTERNO (Quadro 13): o triângulo encosta
-     * direto na caixa da válvula, sem o traço de ligação externa.
+     * Servo-piloto (acionamento indireto): o piloto externo aciona o
+     * pré-comando, um triângulo dentro da caixa encostada na válvula.
      */
     case "servoPilotoSimples":
     case "servoPilotoDuplo":
-      return <g>{pilot(1, false)}</g>;
+      return (
+        <g>
+          {servoBox(0)}
+          {pilot(22)}
+          <path d={`M${p(45)} L${p(56)}`} className={cls} strokeWidth={1.6} />
+        </g>
+      );
     case "solenoideSimples":
       return <g>{solenoidBox(1)}</g>;
     case "solenoideDuplo":
       return <g>{solenoidBox(1, "double")}</g>;
     case "solenoideProporcional":
       return <g>{solenoidBox(1, "proportional")}</g>;
+    /*
+     * Servo-solenoide com acionamento manual de manutenção: junto à válvula, o
+     * pré-comando; atrás dele, o manual em cima e a bobina embaixo.
+     */
     case "servoSolenoideDuploManual":
       return (
         <g>
-          {manualOverride(1)}
-          {solenoidBox(20)}
-          {pilot(47)}
+          {servoBox(0)}
+          <path
+            d={`M${p(22)} L${p(54)} L${p(54, 12)} L${p(22, 12)}`}
+            className={cls}
+            strokeWidth={1.8}
+          />
+          <path d={`M${p(44, 12)} L${p(32)}`} className={cls} strokeWidth={1.8} />
+          <path
+            d={`M${p(22, -9)} L${p(54, -9)} M${p(22, -4)} L${p(54, -4)} M${p(54, -13)} L${p(54)}`}
+            className={cls}
+            strokeWidth={1.5}
+          />
         </g>
       );
     /*
@@ -368,6 +384,7 @@ export function ComponentGlyph({
   comp,
   stroke,
   actuated,
+  actuatedRight = false,
   signal,
   pressurizedPorts,
   count = 0,
@@ -379,21 +396,6 @@ export function ComponentGlyph({
   const activeBox = (active: boolean) =>
     active && !technical ? "fill-primary/15 stroke-primary" : "fill-background stroke-steel";
 
-  const defs = (
-    <defs>
-      <marker
-        id="component-flow-arrow"
-        markerWidth="5"
-        markerHeight="5"
-        refX="4"
-        refY="2.5"
-        orient="auto"
-      >
-        <path d="M0 0 L5 2.5 L0 5 Z" className="fill-steel" />
-      </marker>
-    </defs>
-  );
-
   switch (comp.type) {
     case "source":
       return (
@@ -403,7 +405,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Fonte de ar comprimido"
         >
-          {defs}
           <text x={8} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -434,7 +435,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label={def.name}
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -446,15 +446,18 @@ export function ComponentGlyph({
             strokeWidth={1.8}
           />
           <path
-            d="M49 35 L71 35 L60 52 Z"
+            d="M60 19 L70 37 L50 37 Z"
             className="fill-background stroke-steel"
             strokeWidth={1.6}
           />
           <path
-            d="M60 0 V18 M60 86 V110"
+            d="M60 0 V18"
             className={live("P") ? "stroke-air" : "stroke-steel"}
             strokeWidth={1.8}
           />
+          {/* eixo de acionamento e sentido de rotação */}
+          <path d="M94 47 H116 M94 57 H116" className={baseLine} strokeWidth={1.6} />
+          <FlowArrow d="M112 74 Q98 52 111 32" />
           {variable && <FlowArrow d="M28 85 L91 18" />}
         </svg>
       );
@@ -468,7 +471,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label={def.name}
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -531,7 +533,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label={def.name}
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -582,7 +583,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Válvula direcional 3/2 normalmente fechada"
         >
-          {defs}
           <text x={72} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -636,9 +636,8 @@ export function ComponentGlyph({
           width={def.width}
           height={def.height}
           viewBox={`0 0 ${def.width} ${def.height}`}
-          aria-label="Válvula direcional 5/2 com retorno por mola"
+          aria-label="Válvula direcional 5/2"
         >
-          {defs}
           <text x={72} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -659,13 +658,13 @@ export function ComponentGlyph({
             strokeWidth={1.7}
           />
           {/* quadro acionado (deslocado -76): 1 -> 4 e 2 -> 3; a via 5 fica tampada */}
-          <FlowArrow d="M110 84 L134 40" active={actuated} />
-          <FlowArrow d="M90 38 L82 82" active={actuated} />
-          <Blocked x={140} y={84} />
+          <FlowArrow d="M110 84 L90 40" active={actuated} />
+          <FlowArrow d="M134 38 L140 82" active={actuated} />
+          <Blocked x={82} y={84} />
           {/* quadro em repouso: 1 -> 2 e 4 -> 5; a via 3 fica tampada */}
-          <FlowArrow d="M186 84 L166 40" active={!actuated} />
-          <FlowArrow d="M210 38 L216 82" active={!actuated} />
-          <Blocked x={158} y={84} />
+          <FlowArrow d="M186 84 L210 40" active={!actuated} />
+          <FlowArrow d="M166 38 L158 82" active={!actuated} />
+          <Blocked x={216} y={84} />
           <path
             d="M166 0 V34 M210 0 V34 M158 88 V112 M186 88 V129 M216 88 V112"
             className={baseLine}
@@ -684,11 +683,11 @@ export function ComponentGlyph({
             .map((port) => (
               <PortNumber key={port.id} x={port.x} y={port.y - 10} value={port.label} />
             ))}
-          <PortNumber x={166} y={8} value="2" />
-          <PortNumber x={210} y={8} value="4" />
-          <PortNumber x={158} y={104} value="3" />
+          <PortNumber x={166} y={8} value="4" />
+          <PortNumber x={210} y={8} value="2" />
+          <PortNumber x={158} y={104} value="5" />
           <PortNumber x={186} y={120} value="1" />
-          <PortNumber x={216} y={104} value="5" />
+          <PortNumber x={216} y={104} value="3" />
         </svg>
       );
     }
@@ -751,7 +750,7 @@ export function ComponentGlyph({
             className="fill-background stroke-steel"
             strokeWidth={2}
           />
-          {!technical && (
+          {!technical && !frontSpring && (
             <rect
               x={bodyX + 2}
               y={bodyY + 2}
@@ -760,13 +759,13 @@ export function ComponentGlyph({
               className={live("A") ? "fill-air/30" : "fill-transparent"}
             />
           )}
-          {!technical && !single && (
+          {!technical && (!single || frontSpring) && (
             <rect
               x={pistonX + 3}
               y={bodyY + 2}
               width={Math.max(0, bodyX + bodyW - pistonX - 5)}
               height={bodyH - 4}
-              className={live("B") ? "fill-air/30" : "fill-transparent"}
+              className={live(frontSpring ? "A" : "B") ? "fill-air/30" : "fill-transparent"}
             />
           )}
           {/* êmbolo */}
@@ -828,7 +827,7 @@ export function ComponentGlyph({
           )}
           {/* entradas de ar */}
           <path
-            d={`M40 ${bodyY + bodyH} V100`}
+            d={`M${frontSpring ? 168 : 40} ${bodyY + bodyH} V100`}
             className={live("A") ? "fill-none stroke-air" : baseLine}
             strokeWidth={2}
           />
@@ -839,13 +838,11 @@ export function ComponentGlyph({
               strokeWidth={2}
             />
           )}
-          <PortNumber x={40} y={92} value="2" />
-          {!single && <PortNumber x={168} y={92} value="4" />}
         </svg>
       );
     }
 
-    /* Motor pneumático de um sentido: um triângulo apontando para dentro. */
+    /* Motor pneumático de um sentido: um triângulo na entrada, apontado para o centro. */
     case "rotaryMotor": {
       const a = live("A");
       const b = live("B");
@@ -856,14 +853,13 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Motor pneumático com um sentido de rotação"
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
           <circle cx={66} cy={66} r={38} className={activeBox(a || b)} strokeWidth={2} />
           <path
-            d="M96 58 L96 74 L78 66 Z"
-            className={a || b ? "fill-air stroke-air" : "fill-steel stroke-steel"}
+            d="M56 29 L76 29 L66 46 Z"
+            className={a || b ? "fill-air stroke-air" : "fill-background stroke-steel"}
             strokeWidth={1.4}
           />
           <path d="M66 0 V28 M66 104 V132" className={baseLine} strokeWidth={2} />
@@ -881,7 +877,7 @@ export function ComponentGlyph({
       );
     }
 
-    /* Motor pneumático reversível: dois triângulos apontando para dentro. */
+    /* Motor pneumático reversível: um triângulo em cada via, apontado para o centro. */
     case "rotaryOscillator": {
       const a = live("A");
       const b = live("B");
@@ -892,19 +888,18 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Motor pneumático reversível"
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
           <circle cx={66} cy={66} r={38} className={activeBox(a || b)} strokeWidth={2} />
           <path
-            d="M96 48 L96 62 L80 56 Z"
-            className={a ? "fill-air stroke-air" : "fill-steel stroke-steel"}
+            d="M56 29 L76 29 L66 46 Z"
+            className={a ? "fill-air stroke-air" : "fill-background stroke-steel"}
             strokeWidth={1.4}
           />
           <path
-            d="M96 70 L96 84 L80 76 Z"
-            className={b ? "fill-air stroke-air" : "fill-steel stroke-steel"}
+            d="M56 103 L76 103 L66 86 Z"
+            className={b ? "fill-air stroke-air" : "fill-background stroke-steel"}
             strokeWidth={1.4}
           />
           <path d="M66 0 V28 M66 104 V132" className={baseLine} strokeWidth={2} />
@@ -938,7 +933,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Cilindro pneumático rotativo"
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -966,7 +960,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Válvula 3/2 de fim de curso por rolete"
         >
-          {defs}
           <text x={28} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -1022,7 +1015,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Escape para a atmosfera"
         >
-          {defs}
           <path
             d="M18 0 V18"
             className={live("R") ? "fill-none stroke-air" : baseLine}
@@ -1041,7 +1033,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Silenciador pneumático"
         >
-          {defs}
           <path d="M0 12 H10" className={baseLine} strokeWidth={1.2} />
           <rect
             x={10}
@@ -1070,7 +1061,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label={isOr ? "Elemento OU" : "Elemento E"}
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -1112,17 +1102,16 @@ export function ComponentGlyph({
               />
             </>
           )}
-          <PortNumber x={60} y={8} value="A" />
-          <PortNumber x={4} y={48} value={isOr ? "X" : "P"} />
-          <PortNumber x={108} y={48} value={isOr ? "Y" : "P"} />
+          <PortNumber x={60} y={8} value="2" />
+          <PortNumber x={4} y={48} value="1" />
+          <PortNumber x={108} y={48} value="1" />
         </svg>
       );
     }
 
     /*
-     * Temporizadora — ISO 1219. Conjunto de três elementos num quadro
-     * tracejado: reguladora unidirecional, reservatório de ar e a 3/2 NF
-     * que comuta quando o reservatório enche.
+     * Temporizadora: 3/2 NF com retorno por mola e, no lugar do acionamento, a
+     * caixa do tempo ajustável. O sinal na porta 12 inicia a contagem.
      */
     case "valveTimer": {
       const done = live("A");
@@ -1133,55 +1122,27 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Válvula temporizadora"
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
-          {/* invólucro tracejado do conjunto */}
+          <path d="M0 61 H42" className={baseLine} strokeWidth={1.5} strokeDasharray="4 3" />
           <rect
-            x={2}
-            y={20}
-            width={164}
-            height={96}
-            className="fill-none stroke-steel"
-            strokeWidth={1}
-            strokeDasharray="5 4"
+            x={42}
+            y={47}
+            width={44}
+            height={28}
+            className="fill-background stroke-steel"
+            strokeWidth={1.7}
           />
-          {/* piloto 12 entra pela reguladora unidirecional */}
+          <text x={47} y={66} className="fill-foreground font-mono text-[12px]">
+            t
+          </text>
+          <FlowArrow d="M50 83 L72 39" />
           <path
-            d="M0 61 H14 M14 61 V49 H20 M42 49 H48 V61 M14 61 V73 H20 M42 73 H48 V61"
-            className={baseLine}
+            d="M72 47 L86 61 L72 75 Z"
+            className="fill-background stroke-steel"
             strokeWidth={1.5}
           />
-          <path
-            d="M20 43 L27 49 L20 55 M42 43 L35 49 L42 55"
-            className={baseLine}
-            strokeWidth={1.4}
-            fill="none"
-          />
-          <path
-            d="M44 57 L18 41 M18 41 L24 42 M18 41 L21 47"
-            className={baseLine}
-            strokeWidth={1.2}
-          />
-          <path
-            d="M20 67 L29 73 L20 79 Z M35 66 V80"
-            className={baseLine}
-            strokeWidth={1.3}
-            fill="none"
-          />
-          <circle
-            cx={40}
-            cy={73}
-            r={3.5}
-            className="fill-background stroke-steel"
-            strokeWidth={1.2}
-          />
-          {/* reservatório de ar */}
-          <path d="M44 61 H56" className={baseLine} strokeWidth={1.7} />
-          <path d="M56 48 H72 V74 H56 Z" className={baseLine} strokeWidth={1.6} />
-          <path d="M72 61 H86" className={baseLine} strokeWidth={1.7} />
-          {/* 3/2 NF pilotada */}
           <rect
             x={86}
             y={34}
@@ -1198,25 +1159,27 @@ export function ComponentGlyph({
             className={activeBox(!done)}
             strokeWidth={1.7}
           />
-          <FlowArrow d="M96 84 L110 40" active={done} />
-          <Blocked x={116} y={84} />
-          <FlowArrow d="M136 38 L150 82" active={!done} />
-          <Blocked x={130} y={84} />
-          <path d="M104 0 V34 M90 88 V129 M120 88 V112" className={baseLine} strokeWidth={1.7} />
-          <text x={4} y={112} className="fill-air font-mono text-[10px] font-semibold">
-            {(comp.delay ?? 2).toFixed(1)} s
+          {/* quadro acionado (deslocado -38): 1 -> 2; quadro em repouso: 2 -> 3 */}
+          <FlowArrow d="M94 84 L102 40" active={done} />
+          <Blocked x={114} y={84} />
+          <FlowArrow d="M140 38 L152 82" active={!done} />
+          <Blocked x={132} y={84} />
+          <path d="M140 0 V34 M132 88 V129 M152 88 V112" className={baseLine} strokeWidth={1.7} />
+          <ActuationSymbol type="mola" x={162} y={61} dir={1} active={false} />
+          <text x={42} y={98} className="fill-air font-mono text-[10px] font-semibold">
+            {(comp.delay ?? 2).toLocaleString("pt-BR", { minimumFractionDigits: 1 })} s
           </text>
-          <PortNumber x={104} y={8} value="2" />
-          <PortNumber x={90} y={120} value="1" />
-          <PortNumber x={120} y={104} value="3" />
+          <PortNumber x={140} y={8} value="2" />
+          <PortNumber x={132} y={120} value="1" />
+          <PortNumber x={152} y={104} value="3" />
           <PortNumber x={0} y={52} value="12" />
         </svg>
       );
     }
 
     /*
-     * Retenção — ISO 1219: esfera empurrada contra um assento cônico. O
-     * traço do assento fica do lado bloqueado; a seta indica o sentido livre.
+     * Retenção com mola: a esfera veda contra o assento cônico do lado da
+     * entrada. O ar passa de 1 para 2 empurrando a esfera contra a mola.
      */
     case "checkValve": {
       const flowing = live("A");
@@ -1227,24 +1190,26 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Válvula de retenção"
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
           <path
-            d="M0 36 H40 M80 36 H120"
+            d="M0 36 H40 M100 36 H120"
             className={flowing ? "fill-none stroke-air" : baseLine}
             strokeWidth={2}
           />
-          {/* assento cônico: abre para a esquerda, veda contra a esfera */}
-          <path d="M40 18 L40 54" className={baseLine} strokeWidth={1.8} />
-          <path d="M40 18 L62 36 L40 54" className={baseLine} strokeWidth={1.8} fill="none" />
+          <path d="M54 20 L40 36 L54 52" className={baseLine} strokeWidth={1.8} />
           <circle
-            cx={70}
+            cx={52}
             cy={36}
             r={9}
             className={flowing ? "fill-air/30 stroke-air" : "fill-background stroke-steel"}
             strokeWidth={1.8}
+          />
+          <path
+            d="M61 36 L65 24 L72 48 L79 24 L86 48 L93 24 L100 36"
+            className={baseLine}
+            strokeWidth={1.7}
           />
           <PortNumber x={4} y={28} value="1" />
           <PortNumber x={104} y={28} value="2" />
@@ -1262,7 +1227,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Válvula de escape rápido"
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -1291,10 +1255,10 @@ export function ComponentGlyph({
             strokeWidth={1.8}
           />
           <circle cx={68} cy={56} r={2.8} className="fill-steel stroke-steel" strokeWidth={0} />
-          <path d="M68 28 V56 M68 28 L82 38" className={baseLine} strokeWidth={1.4} />
+          <path d="M68 28 V56" className={baseLine} strokeWidth={2} />
           {/* realimentação e silenciador encostado no corpo principal */}
           <path
-            d="M82 38 V20 H128 V42"
+            d="M68 26 L80 16 H131 V42"
             className={baseLine}
             strokeWidth={1.2}
             strokeDasharray="4 3"
@@ -1308,11 +1272,11 @@ export function ComponentGlyph({
             className="fill-background stroke-steel"
             strokeWidth={1.5}
           />
-          <path d="M128 42 V51 M122 61 V70 M139 61 V70" className={baseLine} strokeWidth={1.3} />
+          <path d="M131 42 V52 M124 60 V70 M138 60 V70" className={baseLine} strokeWidth={1.3} />
           <path d="M146 45 L159 56 L146 67 Z" className={baseLine} strokeWidth={1.5} fill="none" />
           <PortNumber x={2} y={48} value="1" />
           <PortNumber x={72} y={8} value="2" />
-          <PortNumber x={146} y={48} value="3" />
+          <PortNumber x={122} y={82} value="3" />
         </svg>
       );
     }
@@ -1328,51 +1292,42 @@ export function ComponentGlyph({
           width={def.width}
           height={def.height}
           viewBox={`0 0 ${def.width} ${def.height}`}
-          aria-label={
-            oneWay ? "Reguladora de fluxo unidirecional" : "Reguladora de fluxo bidirecional"
-          }
+          aria-label={oneWay ? "Controle de fluxo unidirecional" : "Controle de fluxo bidirecional"}
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
           {oneWay ? (
             <>
+              {/* envoltória do conjunto, com a reguladora e a retenção em paralelo */}
               <rect
-                x={20}
-                y={18}
-                width={92}
-                height={60}
+                x={16}
+                y={20}
+                width={100}
+                height={72}
                 className="fill-none stroke-steel"
-                strokeWidth={1.6}
+                strokeWidth={1.3}
+                strokeDasharray="9 3 2 3"
               />
+              <path d="M0 48 H132" className={line} strokeWidth={2} />
+              <path d="M34 48 V76 H98 V48" className={line} strokeWidth={1.7} />
+              <circle cx={34} cy={48} r={3} className="fill-steel" />
+              <circle cx={98} cy={48} r={3} className="fill-steel" />
               <path
-                d="M0 48 H20 M112 48 H132 M20 48 V31 H43 M89 31 H112 V48 M20 48 V67 H112 V48"
-                className={line}
-                strokeWidth={1.7}
-              />
-              {/* mesmo estrangulador ajustável da válvula bidirecional */}
-              <path
-                d="M48 20 Q66 31 84 20 M48 42 Q66 31 84 42"
+                d="M50 38 Q66 48 82 38 M50 58 Q66 48 82 58"
                 className={baseLine}
                 strokeWidth={1.8}
-                fill="none"
               />
-              <path
-                d="M60 46 Q64 31 72 16 M72 16 L66 23 M72 16 L75 25"
-                className={baseLine}
-                strokeWidth={1.6}
-                fill="none"
-              />
-              {/* retenção: esfera alojada na seta, como no elemento OU */}
+              <FlowArrow d="M59 63 L74 30" />
+              {/* passagem livre de 2 para 1; de 1 para 2 a esfera veda no assento */}
+              <path d="M66 66 L77 76 L66 86" className={baseLine} strokeWidth={1.7} />
               <circle
-                cx={70}
-                cy={67}
-                r={8}
+                cx={65}
+                cy={76}
+                r={7}
                 className="fill-background stroke-steel"
                 strokeWidth={1.7}
               />
-              <path d="M80 57 L94 67 L80 77" className={baseLine} strokeWidth={1.7} fill="none" />
             </>
           ) : (
             <>
@@ -1393,7 +1348,7 @@ export function ComponentGlyph({
             </>
           )}
           <PortNumber x={0} y={oneWay ? 40 : 34} value="1" />
-          <PortNumber x={oneWay ? 116 : 104} y={oneWay ? 40 : 34} value="2" />
+          <PortNumber x={oneWay ? 118 : 104} y={oneWay ? 40 : 34} value="2" />
         </svg>
       );
     }
@@ -1408,7 +1363,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Válvula direcional 4/2"
         >
-          {defs}
           <text x={100} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -1429,13 +1383,13 @@ export function ComponentGlyph({
             strokeWidth={1.7}
           />
           {/* acionada: 1 -> 4 e 2 -> 3 */}
-          <FlowArrow d="M138 84 L162 40" active={actuated} />
-          <FlowArrow d="M118 38 L110 82" active={actuated} />
+          <FlowArrow d="M114 84 L114 40" active={actuated} />
+          <FlowArrow d="M158 38 L158 82" active={actuated} />
           {/* repouso: 1 -> 2 e 4 -> 3 */}
-          <FlowArrow d="M210 84 L190 40" active={!actuated} />
-          <FlowArrow d="M234 38 L240 82" active={!actuated} />
+          <FlowArrow d="M190 84 L234 40" active={!actuated} />
+          <FlowArrow d="M190 38 L234 82" active={!actuated} />
           <path
-            d="M190 0 V34 M234 0 V34 M190 88 V112 M234 88 V129"
+            d="M190 0 V34 M234 0 V34 M190 88 V129 M234 88 V112"
             className={baseLine}
             strokeWidth={1.7}
           />
@@ -1452,10 +1406,10 @@ export function ComponentGlyph({
             .map((port) => (
               <PortNumber key={port.id} x={port.x} y={port.y - 10} value={port.label} />
             ))}
-          <PortNumber x={190} y={8} value="2" />
-          <PortNumber x={234} y={8} value="4" />
-          <PortNumber x={190} y={104} value="3" />
-          <PortNumber x={234} y={120} value="1" />
+          <PortNumber x={190} y={8} value="4" />
+          <PortNumber x={234} y={8} value="2" />
+          <PortNumber x={190} y={120} value="1" />
+          <PortNumber x={234} y={104} value="3" />
         </svg>
       );
     }
@@ -1463,7 +1417,8 @@ export function ComponentGlyph({
     /* 5/3 centro fechado: o quadro central bloqueia todas as vias. */
     case "valve53": {
       const y = 34;
-      const centered = !actuated;
+      const centered = !actuated && !actuatedRight;
+      const commandY = VALVE_COMMANDS.valve53.y;
       return (
         <svg
           width={def.width}
@@ -1471,7 +1426,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Válvula direcional 5/3 com centro fechado"
         >
-          {defs}
           <text x={110} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -1496,50 +1450,59 @@ export function ComponentGlyph({
             y={y}
             width={76}
             height={54}
-            className={activeBox(false)}
+            className={activeBox(actuatedRight)}
             strokeWidth={1.7}
           />
           {/* quadro esquerdo: 1 -> 4 e 2 -> 3 */}
-          <FlowArrow d="M148 84 L172 40" active={actuated} />
-          <FlowArrow d="M128 38 L120 82" active={actuated} />
+          <FlowArrow d="M152 84 L132 40" active={actuated} />
+          <FlowArrow d="M176 38 L176 82" active={actuated} />
+          <Blocked x={124} y={84} />
           {/* centro fechado: todas as vias tampadas */}
-          <Blocked x={208} y={84} />
+          <Blocked x={200} y={84} />
           <Blocked x={228} y={84} />
-          <Blocked x={248} y={84} />
+          <Blocked x={252} y={84} />
           <Blocked x={208} y={34} up={false} />
-          <Blocked x={248} y={34} up={false} />
+          <Blocked x={252} y={34} up={false} />
           {/* quadro direito: 1 -> 2 e 4 -> 5 */}
-          <FlowArrow d="M300 84 L280 40" active={false} />
-          <FlowArrow d="M320 38 L330 82" active={false} />
+          <FlowArrow d="M304 84 L328 40" active={actuatedRight} />
+          <FlowArrow d="M284 38 L276 82" active={actuatedRight} />
+          <Blocked x={328} y={84} />
           <path
             d="M208 0 V34 M252 0 V34 M200 88 V112 M228 88 V129 M258 88 V112"
             className={baseLine}
             strokeWidth={1.7}
           />
-          <ActuationSymbol
-            type={comp.actuation ?? "pilotoSimples"}
-            x={110}
-            y={61}
-            dir={-1}
-            active={signal || actuated}
-          />
-          <ActuationSymbol
-            type={comp.returnType ?? "centragemMolas"}
-            x={338}
-            y={61}
-            dir={1}
-            active={false}
-          />
+          {/* molas de centragem sempre presentes; os comandos ficam abaixo delas */}
+          <ActuationSymbol type="centragemMolas" x={110} y={46} dir={-1} active={false} />
+          <ActuationSymbol type="centragemMolas" x={338} y={46} dir={1} active={false} />
+          {!isSpring(comp.actuation) && (
+            <ActuationSymbol
+              type={comp.actuation ?? "pilotoSimples"}
+              x={110}
+              y={commandY}
+              dir={-1}
+              active={actuated}
+            />
+          )}
+          {!isSpring(comp.returnType) && (
+            <ActuationSymbol
+              type={comp.returnType ?? "pilotoSimples"}
+              x={338}
+              y={commandY}
+              dir={1}
+              active={actuatedRight}
+            />
+          )}
           {portsForComponent(comp)
             .filter((port) => port.kind === "control")
             .map((port) => (
               <PortNumber key={port.id} x={port.x} y={port.y - 10} value={port.label} />
             ))}
-          <PortNumber x={208} y={8} value="2" />
-          <PortNumber x={252} y={8} value="4" />
-          <PortNumber x={200} y={104} value="3" />
+          <PortNumber x={208} y={8} value="4" />
+          <PortNumber x={252} y={8} value="2" />
+          <PortNumber x={200} y={104} value="5" />
           <PortNumber x={228} y={120} value="1" />
-          <PortNumber x={258} y={104} value="5" />
+          <PortNumber x={258} y={104} value="3" />
         </svg>
       );
     }
@@ -1554,7 +1517,6 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label="Contador pneumático"
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -1607,48 +1569,29 @@ export function ComponentGlyph({
     }
 
     /*
-     * Unidade de conservação — ISO 1219.
-     *
-     * Forma detalhada: três elementos em série dentro do invólucro tracejado.
-     *  - Filtro: losango com a linha tracejada vertical (elemento filtrante)
-     *    e o dreno em V pendurado no vértice de baixo.
-     *  - Regulador: retângulo com a seta diagonal do ajuste, a mola de um lado
-     *    e o manômetro (círculo com ponteiro) acima.
-     *  - Lubrificador: losango com a linha tracejada e a gota no topo.
-     *
-     * O losango de filtro e de lubrificador é o mesmo símbolo base; o que os
-     * distingue é o dreno (filtro) e a gota (lubrificador).
-     */
-    /*
-     * Unidade de conservação COMPLETA — Quadro 5 da apostila.
+     * Unidade de preparação COMPLETA — Quadro 5 da apostila.
      *
      * Envoltória tracejada contendo, da esquerda para a direita:
-     *   (1) filtro com dreno — losango com linha tracejada vertical e a seta
-     *       do dreno apontando para baixo;
-     *   (2) válvula reguladora de pressão — corpo com mola e a seta inclinada
-     *       da regulagem;
-     *   (3) manômetro — círculo com ponteiro, derivado da linha;
-     *   (4) lubrificador — losango com a gota no topo.
+     *   - filtro com dreno: losango com linha tracejada vertical e a seta do
+     *     dreno apontando para baixo;
+     *   - reguladora de pressão: corpo com a seta no sentido do fluxo, a mola
+     *     em cima e a realimentação tracejada embaixo;
+     *   - manômetro: círculo com ponteiro, derivado da linha;
+     *   - lubrificador: losango com a gota no topo.
      * A linha de fluxo entra pela esquerda e sai pela direita.
      */
     case "conservationUnit": {
       const flowing = live("A");
       const diamond = (cx: number, cy: number) =>
         `M${cx} ${cy - 18} L${cx + 20} ${cy} L${cx} ${cy + 18} L${cx - 20} ${cy} Z`;
-      const numeral = (x: number, yy: number, value: string) => (
-        <text x={x} y={yy} className="fill-muted-foreground font-mono text-[9px]">
-          {value}
-        </text>
-      );
       return (
         <svg
           width={def.width}
           height={def.height}
           viewBox={`0 0 ${def.width} ${def.height}`}
-          aria-label="Unidade de conservação completa: filtro, regulador, manômetro e lubrificador"
+          aria-label="Unidade de preparação completa: filtro, regulador, manômetro e lubrificador"
         >
-          {defs}
-          <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
+          <text x={4} y={9} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
 
@@ -1670,14 +1613,13 @@ export function ComponentGlyph({
             strokeWidth={2}
           />
 
-          {/* (1) filtro com dreno */}
+          {/* filtro com dreno */}
           <path d={diamond(46, 52)} className="fill-background stroke-steel" strokeWidth={1.6} />
           <path d="M46 34 V70" className={baseLine} strokeWidth={1.2} strokeDasharray="3 3" />
           <path d="M46 70 V88" className={baseLine} strokeWidth={1.3} />
           <path d="M41 81 L46 90 L51 81" className={baseLine} strokeWidth={1.3} fill="none" />
-          {numeral(42, 32, "1")}
 
-          {/* (2) válvula reguladora de pressão: corpo, mola e seta de regulagem */}
+          {/* reguladora de pressão */}
           <rect
             x={96}
             y={38}
@@ -1686,18 +1628,20 @@ export function ComponentGlyph({
             className="fill-background stroke-steel"
             strokeWidth={1.6}
           />
-          <path d="M111 38 V24" className={baseLine} strokeWidth={1.2} />
+          <FlowArrow d="M96 52 H122" active={flowing} />
           <path
-            d="M105 34 L117 32 L105 29 L117 27"
+            d="M104 38 L98 34 L110 31 L98 28 L110 25 L104 22"
+            className={baseLine}
+            strokeWidth={1.3}
+          />
+          <path
+            d="M111 66 V80 H136 V52"
             className={baseLine}
             strokeWidth={1.2}
-            fill="none"
+            strokeDasharray="4 3"
           />
-          <path d="M92 70 L128 34" className={baseLine} strokeWidth={1.6} />
-          <path d="M128 34 L118 36 M128 34 L126 44" className={baseLine} strokeWidth={1.4} />
-          {numeral(98, 34, "2")}
 
-          {/* (3) manômetro derivado da linha */}
+          {/* manômetro derivado da linha */}
           <path d="M154 52 V34" className={baseLine} strokeWidth={1.2} />
           <circle
             cx={154}
@@ -1707,12 +1651,10 @@ export function ComponentGlyph({
             strokeWidth={1.4}
           />
           <path d="M154 26 L159 21" className={baseLine} strokeWidth={1.2} />
-          {numeral(164, 24, "3")}
 
-          {/* (4) lubrificador */}
+          {/* lubrificador */}
           <path d={diamond(190, 52)} className="fill-background stroke-steel" strokeWidth={1.6} />
           <path d="M190 34 V41" className={baseLine} strokeWidth={1.4} />
-          {numeral(198, 70, "4")}
 
           <PortNumber x={2} y={44} value="1" />
           <PortNumber x={212} y={44} value="2" />
@@ -1720,7 +1662,7 @@ export function ComponentGlyph({
       );
     }
 
-    /* Unidade de conservação simplificada — Quadro 5, figura da direita. */
+    /* Unidade de preparação simplificada — Quadro 5, figura da direita. */
     case "lubrifil": {
       const flowing = live("A");
       return (
@@ -1728,9 +1670,8 @@ export function ComponentGlyph({
           width={def.width}
           height={def.height}
           viewBox={`0 0 ${def.width} ${def.height}`}
-          aria-label="Unidade de conservação simplificada"
+          aria-label="Unidade de preparação simplificada"
         >
-          {defs}
           <text x={4} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
             {comp.label}
           </text>
@@ -1747,8 +1688,10 @@ export function ComponentGlyph({
             className={activeBox(flowing)}
             strokeWidth={1.8}
           />
-          {/* divisória a poucos milímetros da parede esquerda */}
+          {/* filtro com dreno, a poucos milímetros da parede esquerda */}
           <path d="M22 32 V72" className={baseLine} strokeWidth={1.3} strokeDasharray="4 3" />
+          <path d="M22 76 V86" className={baseLine} strokeWidth={1.3} />
+          <path d="M17 84 L27 84 L22 93 Z" className="fill-steel" />
           {/* manômetro centralizado; seta atravessa o diâmetro interno */}
           <circle
             cx={60}
@@ -1764,6 +1707,18 @@ export function ComponentGlyph({
         </svg>
       );
     }
+
+    case "junction":
+      return (
+        <svg
+          width={def.width}
+          height={def.height}
+          viewBox={`0 0 ${def.width} ${def.height}`}
+          aria-label="Emenda"
+        >
+          <circle cx={6} cy={6} r={5} className={live("P") ? "fill-air" : "fill-steel"} />
+        </svg>
+      );
 
     default:
       return null;

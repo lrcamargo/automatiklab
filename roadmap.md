@@ -43,15 +43,21 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
 - [x] Escolher a unidade de pressão (MPa, bar, kPa ou psi) e converter projetos antigos de bar
       para MPa.
 - [x] Verificar tipos, testes, lint e build automaticamente no GitHub.
-- [ ] Revisão visual dos símbolos contra a norma, em navegadores desktop.
-- [ ] Junções em T visíveis nas linhas (o motor já as resolve).
+- [x] Comutar as válvulas 4/2 e 5/3 e unificar a regra dos pilotos 12 e 14, com o 14 à esquerda.
+- [x] Emendar mangueiras em T, com ponto visível, e tracejar as linhas de pilotagem.
+- [x] Traçar mangueiras retas entre portas alinhadas e alinhar portas nos dois eixos ao arrastar.
+- [x] Mostrar símbolo e nome completo no menu, com item próprio para o fim de curso.
+- [x] Redesenhar pelo material do SENAI: retenção, controle de fluxo unidirecional, escape rápido,
+      temporizadora, motores, compressores, unidades de preparação e acionamentos.
+- [x] Incluir o exemplo de ciclo automático com fins de curso.
+- [ ] Aprovação final dos símbolos redesenhados e referência para a válvula de partida (#52).
 - [ ] Melhorar a operação em telas pequenas e dispositivos por toque.
 
 ## Correções antes de novos recursos
 
-- [ ] Etapa 2: comutação da 4/2 e da 5/3, regra única dos pilotos 12 e 14, botões, retenção,
-      motores, escape bloqueado e válvula de partida (#28 a #40).
-- [ ] Etapa 3: exemplo de ciclo automático, rolete escamoteável e sequência com dois cilindros (#41 a #43).
+- [ ] Etapa 2: posição inicial das válvulas, botões, retenção, motores, escape bloqueado e válvula
+      de partida (#30 a #40).
+- [ ] Etapa 3: rolete escamoteável e sequência com dois cilindros (#42 e #43).
 - [ ] Etapa 4: ajuste à tela, desfazer, telas menores e acessibilidade (#44 a #53).
 - [ ] Etapa 5: estrutura das aulas e primeira aula guiada (#54 e #55).
 

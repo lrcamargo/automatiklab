@@ -1,6 +1,6 @@
-import { hasPneumaticPilot } from "./catalog";
+import { hasPneumaticPilot, isDirectionalValve, isSpring, pilotPorts } from "./catalog";
 import { limitSwitchTarget } from "./circuit";
-import { portKey, type Circuit, type RuntimeState, type SolveResult } from "./types";
+import { portKey, rightSide, type Circuit, type RuntimeState, type SolveResult } from "./types";
 
 type Adjacency = Map<string, string[]>;
 
@@ -9,9 +9,6 @@ interface NetworkState {
   vented: Set<string>;
   conflicts: Set<string>;
 }
-
-const isMainValve = (type: Circuit["components"][number]["type"]) =>
-  type === "valve32" || type === "valve52" || type === "valve42" || type === "valve53";
 
 const link = (adjacency: Adjacency, a: string, b: string) => {
   if (!adjacency.has(a)) adjacency.set(a, []);
@@ -131,27 +128,18 @@ function solveNetwork(
         }
         break;
 
-      /*
-       * 5/3 centro fechado: a posição central bloqueia todas as vias, o que
-       * prende o cilindro na parada intermediária. Só sai do centro com
-       * piloto ativo em 14 ou 12.
-       */
-      case "valve53": {
+      // 5/3 centro fechado: sem comando, todas as vias ficam bloqueadas.
+      case "valve53":
         exhausts.add(key("R1"));
         exhausts.add(key("R2"));
-        const left = previous?.pressurized.has(key("14")) ?? false;
-        const right = previous?.pressurized.has(key("12")) ?? false;
-        const manual = !!runtime.signals[comp.id];
-        if ((left || manual) && !right) {
+        if (actuated[comp.id]) {
           link(adjacency, key("P"), key("B"));
           link(adjacency, key("A"), key("R1"));
-        } else if (right && !left && !manual) {
+        } else if (actuated[rightSide(comp.id)]) {
           link(adjacency, key("P"), key("A"));
           link(adjacency, key("B"), key("R2"));
         }
-        // centro fechado: nenhuma ligação — todas as vias bloqueadas
         break;
-      }
 
       /*
        * Contador: emite sinal em 2 quando a contagem atinge o pré-ajuste.
@@ -262,42 +250,35 @@ function nextValvePositions(
   const next: Record<string, boolean> = {};
 
   for (const comp of circuit.components) {
-    if (!isMainValve(comp.type)) continue;
+    if (!isDirectionalValve(comp.type)) continue;
 
     const last = previous[comp.id] ?? runtime.valvePositions[comp.id] ?? false;
+    const pilots = pilotPorts(comp.type);
     // o rolete do fim de curso age como a mão no botão: empurra enquanto encosta
-    const manualOverride = !!runtime.signals[comp.id] || limitSwitchActive(circuit, comp, runtime);
-    // Numeração normativa na representação: 12 à esquerda (acionamento)
-    // e 14 à direita (retorno). Cada sinal comuta para o quadro oposto.
-    const pilot12 =
-      hasPneumaticPilot(comp.actuation) && network.pressurized.has(portKey(comp.id, "12"));
-    const pilot14 =
-      hasPneumaticPilot(comp.returnType) && network.pressurized.has(portKey(comp.id, "14"));
+    const left =
+      !!runtime.signals[comp.id] ||
+      limitSwitchActive(circuit, comp, runtime) ||
+      (hasPneumaticPilot(comp.actuation) && network.pressurized.has(portKey(comp.id, pilots.left)));
+    const right =
+      !!runtime.signals[rightSide(comp.id)] ||
+      (hasPneumaticPilot(comp.returnType) &&
+        network.pressurized.has(portKey(comp.id, pilots.right)));
 
-    const dualPilot = hasPneumaticPilot(comp.actuation) && hasPneumaticPilot(comp.returnType);
-
-    if (dualPilot) {
-      // Na 5/2 de memória: 12 seleciona 1→2 (posição false, avanço) e
-      // 14 seleciona 1→4 (posição true, recuo).
-      if (pilot12 && !pilot14) next[comp.id] = false;
-      else if (pilot14 && !pilot12) next[comp.id] = true;
-      else next[comp.id] = last;
-    } else if ((manualOverride || pilot12) && !pilot14) {
-      // Em válvula monoestável, o acionamento à esquerda vence a mola.
-      next[comp.id] = true;
-    } else if (pilot14 && !manualOverride && !pilot12) {
-      next[comp.id] = false;
-    } else if ((manualOverride || pilot12) && pilot14) {
+    if (comp.type === "valve53") {
+      // as molas centram a válvula sem comando ou com os dois ao mesmo tempo
+      next[comp.id] = left && !right;
+      next[rightSide(comp.id)] = right && !left;
+    } else if (left !== right) {
+      next[comp.id] = left;
+    } else if (left) {
       next[comp.id] = last;
-    } else if (comp.returnType === "mola" || comp.returnType === "centragemMolas") {
+    } else if (isSpring(comp.returnType)) {
       next[comp.id] = false;
-    } else if (comp.actuation === "mola" || comp.actuation === "centragemMolas") {
+    } else if (isSpring(comp.actuation)) {
       next[comp.id] = true;
-    } else if (hasPneumaticPilot(comp.actuation) || hasPneumaticPilot(comp.returnType)) {
-      next[comp.id] = last;
     } else {
-      // Acionamentos diretos continuam disponíveis para interação na bancada.
-      next[comp.id] = manualOverride;
+      // sem mola nem sinal, a válvula guarda a última posição
+      next[comp.id] = last;
     }
   }
 
@@ -342,7 +323,7 @@ const samePositions = (a: Record<string, boolean>, b: Record<string, boolean>) =
 export function solveCircuit(circuit: Circuit, runtime: RuntimeState): SolveResult {
   let actuated: Record<string, boolean> = {};
   for (const comp of circuit.components) {
-    if (isMainValve(comp.type)) {
+    if (isDirectionalValve(comp.type)) {
       actuated[comp.id] = runtime.valvePositions[comp.id] ?? false;
     }
   }
