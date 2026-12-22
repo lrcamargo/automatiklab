@@ -1,4 +1,5 @@
 import { hasPneumaticPilot } from "./catalog";
+import { limitSwitchTarget } from "./circuit";
 import { portKey, type Circuit, type RuntimeState, type SolveResult } from "./types";
 
 type Adjacency = Map<string, string[]>;
@@ -36,9 +37,15 @@ const walk = (adjacency: Adjacency, starts: Iterable<string>) => {
   return visited;
 };
 
-const sensorActive = (comp: Circuit["components"][number], runtime: RuntimeState) => {
-  if (comp.type !== "sensor") return false;
-  const stroke = runtime.strokes[comp.targetId ?? ""] ?? 0;
+/** O cilindro associado está na ponta do curso que aciona o rolete. */
+const limitSwitchActive = (
+  circuit: Circuit,
+  comp: Circuit["components"][number],
+  runtime: RuntimeState,
+) => {
+  const target = limitSwitchTarget(circuit, comp);
+  if (!target) return false;
+  const stroke = runtime.strokes[target.id] ?? 0;
   return comp.trigger === "retracted" ? stroke <= 0.02 : stroke >= 0.98;
 };
 
@@ -82,7 +89,7 @@ function solveNetwork(
         break;
 
       case "sensor": {
-        const active = sensorActive(comp, runtime);
+        const active = limitSwitchActive(circuit, comp, runtime);
         exhausts.add(key("R"));
         if (active) link(adjacency, key("P"), key("A"));
         else link(adjacency, key("A"), key("R"));
@@ -258,7 +265,8 @@ function nextValvePositions(
     if (!isMainValve(comp.type)) continue;
 
     const last = previous[comp.id] ?? runtime.valvePositions[comp.id] ?? false;
-    const manualOverride = !!runtime.signals[comp.id];
+    // o rolete do fim de curso age como a mão no botão: empurra enquanto encosta
+    const manualOverride = !!runtime.signals[comp.id] || limitSwitchActive(circuit, comp, runtime);
     // Numeração normativa na representação: 12 à esquerda (acionamento)
     // e 14 à direita (retorno). Cada sinal comuta para o quadro oposto.
     const pilot12 =

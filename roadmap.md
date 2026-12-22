@@ -39,6 +39,7 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
       semicírculo e remoção dos traços laterais das caixas das válvulas.
 - [x] Proteger os projetos salvos: aviso de alterações, recuperação do circuito não salvo,
       confirmação ao excluir e preservação de registros que não puderem ser lidos.
+- [x] Ligar a válvula 3/2 com rolete a um cilindro, como fim de curso.
 - [x] Escolher a unidade de pressão (MPa, bar, kPa ou psi) e converter projetos antigos de bar
       para MPa.
 - [x] Verificar tipos, testes, lint e build automaticamente no GitHub.
@@ -50,7 +51,7 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
 
 - [ ] Etapa 2: comutação da 4/2 e da 5/3, regra única dos pilotos 12 e 14, botões, retenção,
       motores, escape bloqueado e válvula de partida (#28 a #40).
-- [ ] Etapa 3: fim de curso na paleta e primeiro ciclo automático (#41 a #43).
+- [ ] Etapa 3: exemplo de ciclo automático, rolete escamoteável e sequência com dois cilindros (#41 a #43).
 - [ ] Etapa 4: ajuste à tela, desfazer, telas menores e acessibilidade (#44 a #53).
 - [ ] Etapa 5: estrutura das aulas e primeira aula guiada (#54 e #55).
 

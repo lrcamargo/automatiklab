@@ -9,6 +9,7 @@ import {
   type PressureUnit,
 } from "@/lib/pneumatics/pressure";
 import { setPressureUnit, usePressureUnit } from "@/lib/pneumatics/usePressureUnit";
+import { isLimitSwitch } from "@/lib/pneumatics/circuit";
 import { ACTUATIONS, ACTUATION_GROUPS } from "@/lib/pneumatics/types";
 import type { Circuit, PlacedComponent, RuntimeState } from "@/lib/pneumatics/types";
 import { useState } from "react";
@@ -382,11 +383,11 @@ export function PropertiesPanel({
           </div>
         )}
 
-      {selected.type === "sensor" && (
+      {isLimitSwitch(selected) && (
         <>
           <div>
             <label className={labelClass} htmlFor="target">
-              Cilindro observado
+              Cilindro que aciona o rolete
             </label>
             <select
               id="target"
@@ -404,7 +405,7 @@ export function PropertiesPanel({
           </div>
           <div>
             <label className={labelClass} htmlFor="trigger">
-              Dispara quando
+              Aciona com o cilindro
             </label>
             <select
               id="trigger"
@@ -414,9 +415,14 @@ export function PropertiesPanel({
                 onChange({ trigger: event.target.value as "extended" | "retracted" })
               }
             >
-              <option value="extended">Cilindro avançado</option>
-              <option value="retracted">Cilindro recuado</option>
+              <option value="extended">Avançado (fim do curso)</option>
+              <option value="retracted">Recuado (início do curso)</option>
             </select>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+              {selected.targetId
+                ? "A válvula comuta sozinha quando o cilindro chega a essa posição."
+                : "Escolha um cilindro para usar esta válvula como fim de curso."}
+            </p>
           </div>
         </>
       )}

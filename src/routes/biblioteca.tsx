@@ -44,7 +44,8 @@ const INDUSTRIAL_USE: Record<ComponentType, string> = {
     "Prepara o ar e permite pressurizar ou exaurir um comando inteiro com segurança durante partida e manutenção.",
   manifold:
     "Distribui uma alimentação comum para até oito ramais individuais em painéis e bancadas pneumáticas.",
-  valve32: "Comanda sinais, cilindros de simples ação, sopros e sequências de ligar/desligar.",
+  valve32:
+    "Comanda sinais, cilindros de simples ação, sopros e sequências de ligar/desligar. Com rolete, funciona como fim de curso e informa a posição de um cilindro.",
   valve52: "Alterna o ar entre as duas câmaras de cilindros de dupla ação em máquinas automáticas.",
   valve42: "Comanda atuadores de dupla ação quando uma única via de escape atende ao processo.",
   valve53:

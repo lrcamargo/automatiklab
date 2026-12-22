@@ -28,6 +28,7 @@ import { CATALOG, hasPneumaticPilot, portsForComponent } from "@/lib/pneumatics/
 import {
   countAttachedTubes,
   nextTechnicalLabel,
+  limitSwitchTarget,
   removeComponent,
   removeTube,
   sanitizeCircuit,
@@ -194,6 +195,12 @@ function SimulatorPage() {
   const activateComponent = (comp: PlacedComponent) => {
     setSelectedId(comp.id);
     if (comp.type === "valve32" || comp.type === "valve52") {
+      const cylinder = limitSwitchTarget(circuit, comp);
+      if (cylinder) {
+        flagBlocked(comp.id);
+        showMessage(`Este fim de curso é acionado pelo cilindro ${cylinder.label}.`);
+        return;
+      }
       if (hasPneumaticPilot(comp.actuation)) {
         flagBlocked(comp.id);
         showMessage("Esta válvula deve ser comandada pela porta piloto 14.");
