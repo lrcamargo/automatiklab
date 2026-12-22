@@ -46,11 +46,19 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
 
 ## Correções antes de novos recursos
 
-- [ ] Etapa 2: comutação da 4/2 e da 5/3, regra única dos pilotos 12/14/10, botões, retenção,
+- [ ] Etapa 2: comutação da 4/2 e da 5/3, regra única dos pilotos 12 e 14, botões, retenção,
       motores, escape bloqueado, válvula de partida e migração de bar para MPa (#28 a #40).
 - [ ] Etapa 3: fim de curso na paleta e primeiro ciclo automático (#41 a #43).
 - [ ] Etapa 4: ajuste à tela, desfazer, telas menores e acessibilidade (#44 a #53).
 - [ ] Etapa 5: estrutura das aulas e primeira aula guiada (#54 e #55).
+
+## Referências comparativas de produto
+
+- [ ] Avaliar a experiência de montagem e simulação do FluidSIM sem copiar sua interface.
+- [ ] Estudar no Instrumind a contextualização dos exercícios em uma planta simulada.
+- [ ] Usar o simulador de CLP da GVEnsino como referência para a futura integração lógica/processo.
+- [ ] Estudar no OpenIndustry cenas industriais abertas, interatividade e evolução para gêmeos digitais.
+- [ ] Manter comparações e decisões registradas em `docs/referencias-de-produto.md`.
 
 ## Próximas camadas
 

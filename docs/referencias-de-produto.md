@@ -45,8 +45,17 @@ foram usadas em profundidade.
 - **O que aproveitar:** formatos abertos, extensão por novas peças e tutorial dentro da própria cena.
 - **Issues:** #65, #66.
 
-## Critérios de comparação
+## Como usar estas referências
 
-Facilidade de inserir e configurar componentes, clareza das conexões e dos estados, mensagens de erro
-e diagnóstico, progressão didática e retorno ao estudante, integração entre diagrama, CLP e planta,
-desempenho no navegador, acessibilidade, formatos abertos, extensibilidade e interoperabilidade.
+Ao avaliar uma funcionalidade, observar separadamente:
+
+1. facilidade de inserir, localizar e configurar componentes;
+2. clareza das conexões e dos estados durante a simulação;
+3. qualidade das mensagens de erro e do diagnóstico;
+4. progressão didática, exercícios e retorno ao estudante;
+5. integração entre diagrama, lógica de controle e representação da planta;
+6. desempenho e acessibilidade no navegador;
+7. formatos abertos, interoperabilidade e possibilidade de extensão.
+
+Decisões técnicas e visuais do AutoMatikLab devem continuar documentadas no README, no Roadmap e,
+quando relacionadas a componentes, na Biblioteca.

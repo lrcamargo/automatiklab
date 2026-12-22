@@ -52,6 +52,7 @@ const NEXT = [
   "Produção e rede de distribuição, exercícios guiados e modo de falhas",
   "Interface futura em português/inglês, mantendo português como padrão",
   "Futura base eletropneumática e integração com CLP",
+  "Benchmark contínuo com FluidSIM, Instrumind, GVEnsino CLP e OpenIndustry",
 ];
 
 function Section({ title, items, tone }: { title: string; items: string[]; tone: string }) {
