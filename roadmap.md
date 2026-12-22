@@ -39,6 +39,14 @@
 - [ ] Junções em T visíveis nas linhas (o motor já as resolve).
 - [ ] Melhorar a operação em telas pequenas e dispositivos por toque.
 
+## Referências comparativas de produto
+
+- [ ] Avaliar a experiência de montagem e simulação do FluidSIM sem copiar sua interface.
+- [ ] Estudar no Instrumind a contextualização dos exercícios em uma planta simulada.
+- [ ] Usar o simulador de CLP da GVEnsino como referência para a futura integração lógica/processo.
+- [ ] Estudar no OpenIndustry cenas industriais abertas, interatividade e evolução para gêmeos digitais.
+- [ ] Manter comparações e decisões registradas em `docs/referencias-de-produto.md`.
+
 ## Próximas camadas
 
 - [ ] Atividades guiadas com critérios de correção automática e modo de falhas.
