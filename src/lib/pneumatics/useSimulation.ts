@@ -25,7 +25,6 @@ export function useSimulation(circuit: Circuit, running: boolean) {
   const circuitRef = useRef(circuit);
   const runtimeRef = useRef(runtime);
   circuitRef.current = circuit;
-  runtimeRef.current = runtime;
 
   useEffect(() => {
     if (!running) return;
@@ -67,11 +66,11 @@ export function useSimulation(circuit: Circuit, running: boolean) {
   }, [running, circuit, runtime]);
 
   const updateRuntime = useCallback((updater: (previous: RuntimeState) => RuntimeState) => {
-    setRuntime((previous) => {
-      const next = updater(previous);
-      runtimeRef.current = next;
-      return next;
-    });
+    // a referência muda na hora: se esperasse a renderização, um quadro da
+    // simulação poderia gravar por cima e o clique (ou a soltura) se perderia
+    const next = updater(runtimeRef.current);
+    runtimeRef.current = next;
+    setRuntime(next);
   }, []);
 
   const setSignal = useCallback(

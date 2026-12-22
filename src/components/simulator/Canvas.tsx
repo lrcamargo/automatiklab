@@ -3,12 +3,20 @@ import {
   CATALOG,
   componentSize,
   componentTransform,
+  isDirectionalValve,
   portsForComponent,
 } from "@/lib/pneumatics/catalog";
-import { tubePath } from "@/lib/pneumatics/circuit";
-import type { Circuit, PlacedComponent, RuntimeState, SolveResult } from "@/lib/pneumatics/types";
+import { portName, type ConnectionPoint } from "@/lib/pneumatics/circuit";
+import { alignToPorts, pilotTubes, tubeRoute, type Point } from "@/lib/pneumatics/routing";
+import {
+  rightSide,
+  type Circuit,
+  type PlacedComponent,
+  type RuntimeState,
+  type SolveResult,
+} from "@/lib/pneumatics/types";
 import { ComponentGlyph } from "./ComponentGlyph";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface CanvasProps {
@@ -17,11 +25,13 @@ interface CanvasProps {
   solved: SolveResult;
   selectedId: string | null;
   selectedTubeId: string | null;
-  pendingPort: { componentId: string; portId: string } | null;
+  pending: ConnectionPoint | null;
   onSelect: (id: string | null) => void;
   onSelectTube: (id: string | null) => void;
   onMove: (id: string, x: number, y: number) => void;
   onPortClick: (componentId: string, portId: string) => void;
+  /** Liga (ou começa) uma mangueira em um ponto de outra. */
+  onConnectTube: (tubeId: string, point: Point) => void;
   onActivate: (comp: PlacedComponent) => void;
   onDeleteComponent: (id: string) => void;
   onDeleteTube: (id: string) => void;
@@ -56,11 +66,12 @@ export function Canvas(props: CanvasProps) {
     solved,
     selectedId,
     selectedTubeId,
-    pendingPort,
+    pending,
     onSelect,
     onSelectTube,
     onMove,
     onPortClick,
+    onConnectTube,
     onActivate,
     onDeleteComponent,
     onDeleteTube,
@@ -73,7 +84,15 @@ export function Canvas(props: CanvasProps) {
   } = props;
   const areaRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ id: string; dx: number; dy: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{
+    id: string;
+    dx: number;
+    dy: number;
+    /** posição do componente quando o arraste começou */
+    x: number;
+    y: number;
+    moved: boolean;
+  } | null>(null);
   const panRef = useRef<{
     pointerId: number;
     x: number;
@@ -85,13 +104,14 @@ export function Canvas(props: CanvasProps) {
     id: string;
     offsetX: number;
     offsetY: number;
+    start: Point;
     moved: boolean;
   } | null>(null);
   const [panning, setPanning] = useState(false);
-  const [alignmentGuide, setAlignmentGuide] = useState<{
-    axis: "horizontal" | "vertical";
-    position: number;
-  } | null>(null);
+  /** portas alinhadas durante o arraste: coluna `x` e altura `y` das guias */
+  const [guides, setGuides] = useState<{ x?: number | undefined; y?: number | undefined }>({});
+  /** onde a mangueira selecionada foi clicada; é dali que sai uma derivação */
+  const [tubePoint, setTubePoint] = useState<Point | null>(null);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
 
@@ -154,18 +174,34 @@ export function Canvas(props: CanvasProps) {
     prevOrigin.current = origin;
   }, [origin, zoom]);
 
-  /** Centraliza o conjunto apenas quando um exemplo/projeto é carregado. */
+  /** Enquadra o conjunto apenas quando um exemplo/projeto é carregado. */
   useLayoutEffect(() => {
     const area = areaRef.current;
     if (!area || circuit.components.length === 0 || focusToken === 0) return;
     const left = Math.min(...circuit.components.map((comp) => comp.x));
     const top = Math.min(...circuit.components.map((comp) => comp.y));
-    const right = Math.max(...circuit.components.map((comp) => comp.x + CATALOG[comp.type].width));
+    const right = Math.max(...circuit.components.map((comp) => comp.x + componentSize(comp).width));
     const bottom = Math.max(
       ...circuit.components.map((comp) => comp.y + componentSize(comp).height),
     );
-    area.scrollLeft = (origin.x + (left + right) / 2) * zoom - area.clientWidth / 2;
-    area.scrollTop = (origin.y + (top + bottom) / 2) * zoom - area.clientHeight / 2;
+    // reduz só o necessário para o circuito inteiro caber; nunca amplia
+    const margin = 48;
+    const fit = Math.min(
+      1,
+      area.clientWidth / (right - left + margin),
+      area.clientHeight / (bottom - top + margin),
+    );
+    const next = Math.max(MIN_ZOOM, Math.floor(fit * 20) / 20);
+    const center = () => {
+      area.scrollLeft = (origin.x + (left + right) / 2) * next - area.clientWidth / 2;
+      area.scrollTop = (origin.y + (top + bottom) / 2) * next - area.clientHeight / 2;
+    };
+    center();
+    if (next !== zoomRef.current) {
+      zoomRef.current = next;
+      setZoom(next);
+      requestAnimationFrame(center);
+    }
     // A centralização deve responder somente ao token, não a cada arraste posterior.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusToken]);
@@ -178,6 +214,8 @@ export function Canvas(props: CanvasProps) {
       id: comp.id,
       dx: (event.clientX - rect.left) / zoom - comp.x,
       dy: (event.clientY - rect.top) / zoom - comp.y,
+      x: comp.x,
+      y: comp.y,
       moved: false,
     };
     onSelect(comp.id);
@@ -194,63 +232,28 @@ export function Canvas(props: CanvasProps) {
       return;
     }
     const tubeDrag = tubeDragRef.current;
-    const surface = surfaceRef.current?.getBoundingClientRect();
-    if (tubeDrag && surface) {
+    const point = worldPoint(event);
+    if (tubeDrag && point) {
+      const { start } = tubeDrag;
+      if (!tubeDrag.moved && Math.hypot(point.x - start.x, point.y - start.y) < 3) return;
       tubeDrag.moved = true;
-      onMoveTube(
-        tubeDrag.id,
-        snap((event.clientY - surface.top) / zoom - origin.y - tubeDrag.offsetY),
-        snap((event.clientX - surface.left) / zoom - origin.x - tubeDrag.offsetX),
-      );
+      onMoveTube(tubeDrag.id, snap(point.y - tubeDrag.offsetY), snap(point.x - tubeDrag.offsetX));
       return;
     }
     const drag = dragRef.current;
     const rect = surfaceRef.current?.getBoundingClientRect();
     if (!drag || !rect) return;
+    const free = {
+      x: (event.clientX - rect.left) / zoom - drag.dx,
+      y: (event.clientY - rect.top) / zoom - drag.dy,
+    };
+    // tremor do ponteiro durante um clique não é arraste
+    if (!drag.moved && Math.hypot(free.x - drag.x, free.y - drag.y) < 3) return;
     drag.moved = true;
-    // Primeiro aproxima da grade; perto de outra porta, a porta tem prioridade
-    // e desloca o componente exatamente nos dois eixos.
-    const moving = circuit.components.find((comp) => comp.id === drag.id);
-    let nextX = snap((event.clientX - rect.left) / zoom - drag.dx);
-    let nextY = snap((event.clientY - rect.top) / zoom - drag.dy);
-    if (moving) {
-      const movingPorts = portsForComponent(moving);
-      let horizontalGuide: { y: number; delta: number } | null = null;
-      let verticalGuide: { x: number; delta: number } | null = null;
-      for (const other of circuit.components) {
-        if (other.id === moving.id) continue;
-        for (const movingPort of movingPorts) {
-          for (const targetPort of portsForComponent(other)) {
-            const alignedX = other.x + targetPort.x - movingPort.x;
-            const alignedY = other.y + targetPort.y - movingPort.y;
-            // Qualquer par de portas pode compartilhar uma guia, mesmo quando
-            // uma é lateral e a outra inferior/superior. Assim é possível montar
-            // trechos retos mantendo os componentes afastados.
-            const yDelta = Math.abs(alignedY - nextY);
-            if (yDelta <= 18 && (!horizontalGuide || yDelta < horizontalGuide.delta)) {
-              horizontalGuide = { y: alignedY, delta: yDelta };
-            }
-
-            const xDelta = Math.abs(alignedX - nextX);
-            if (xDelta <= 18 && (!verticalGuide || xDelta < verticalGuide.delta)) {
-              verticalGuide = { x: alignedX, delta: xDelta };
-            }
-          }
-        }
-      }
-      if (verticalGuide && (!horizontalGuide || verticalGuide.delta <= horizontalGuide.delta)) {
-        // Nunca aproxima os componentes: corrige somente a coordenada X.
-        nextX = verticalGuide.x;
-        setAlignmentGuide({ axis: "vertical", position: nextX });
-      } else if (horizontalGuide) {
-        // Mantém a distância livre e corrige somente a coordenada Y.
-        nextY = horizontalGuide.y;
-        setAlignmentGuide({ axis: "horizontal", position: nextY });
-      } else {
-        setAlignmentGuide(null);
-      }
-    }
-    onMove(drag.id, nextX, nextY);
+    // Perto da linha de outra porta, a porta tem prioridade; senão, vale a grade.
+    const aligned = alignToPorts(circuit, drag.id, free);
+    setGuides({ x: aligned.guideX, y: aligned.guideY });
+    onMove(drag.id, aligned.x ?? snap(free.x), aligned.y ?? snap(free.y));
   };
 
   const movedRef = useRef(false);
@@ -263,7 +266,7 @@ export function Canvas(props: CanvasProps) {
     movedRef.current = !!dragRef.current?.moved || !!tubeDragRef.current?.moved;
     dragRef.current = null;
     tubeDragRef.current = null;
-    setAlignmentGuide(null);
+    setGuides({});
   };
 
   /** clique curto (sem arrastar) aciona o componente na bancada */
@@ -334,12 +337,16 @@ export function Canvas(props: CanvasProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedId, selectedTubeId, onDeleteComponent, onDeleteTube, editable]);
 
-  const portPosition = (componentId: string, portId: string) => {
-    const comp = circuit.components.find((c) => c.id === componentId);
-    if (!comp) return null;
-    const port = portsForComponent(comp).find((item) => item.id === portId);
-    if (!port) return null;
-    return { x: comp.x + port.x, y: comp.y + port.y };
+  const pilots = useMemo(() => pilotTubes(circuit), [circuit]);
+
+  /** posição do ponteiro em coordenadas da bancada */
+  const worldPoint = (event: { clientX: number; clientY: number }): Point | null => {
+    const surface = surfaceRef.current?.getBoundingClientRect();
+    if (!surface) return null;
+    return {
+      x: (event.clientX - surface.left) / zoom - origin.x,
+      y: (event.clientY - surface.top) / zoom - origin.y,
+    };
   };
 
   return (
@@ -411,16 +418,16 @@ export function Canvas(props: CanvasProps) {
             height: worldSize.height - origin.y,
           }}
         >
-          {alignmentGuide?.axis === "vertical" && (
+          {guides.x !== undefined && (
             <div
               className="pointer-events-none absolute z-20 w-px bg-primary/70"
-              style={{ left: alignmentGuide.position, top: -origin.y, height: worldSize.height }}
+              style={{ left: guides.x, top: -origin.y, height: worldSize.height }}
             />
           )}
-          {alignmentGuide?.axis === "horizontal" && (
+          {guides.y !== undefined && (
             <div
               className="pointer-events-none absolute z-20 h-px bg-primary/70"
-              style={{ top: alignmentGuide.position, left: -origin.x, width: worldSize.width }}
+              style={{ top: guides.y, left: -origin.x, width: worldSize.width }}
             />
           )}
           {/*
@@ -440,17 +447,16 @@ export function Canvas(props: CanvasProps) {
             viewBox={`${-origin.x} ${-origin.y} ${worldSize.width} ${worldSize.height}`}
           >
             {circuit.tubes.map((tube) => {
-              const a = portPosition(tube.from.componentId, tube.from.portId);
-              const b = portPosition(tube.to.componentId, tube.to.portId);
-              if (!a || !b) return null;
+              const route = tubeRoute(circuit, tube);
+              if (!route) return null;
+              const { path } = route;
+              const pilot = pilots.has(tube.id);
               const charged =
                 solved.pressurized.has(`${tube.from.componentId}:${tube.from.portId}`) ||
                 solved.pressurized.has(`${tube.to.componentId}:${tube.to.portId}`);
               const conflicted =
                 solved.conflicts.has(`${tube.from.componentId}:${tube.from.portId}`) ||
                 solved.conflicts.has(`${tube.to.componentId}:${tube.to.portId}`);
-              const middleY = tube.midY ?? a.y + (b.y - a.y) / 2;
-              const path = tubePath(a, b, tube.midY, tube.midX);
               const isSelected = selectedTubeId === tube.id;
               return (
                 <g key={tube.id}>
@@ -459,20 +465,21 @@ export function Canvas(props: CanvasProps) {
                     d={path}
                     className={cn(
                       "pointer-events-auto fill-none stroke-transparent",
-                      editable ? "cursor-move" : "cursor-pointer",
+                      !editable ? "cursor-pointer" : pending ? "cursor-crosshair" : "cursor-move",
                     )}
                     strokeWidth={16}
                     strokeLinejoin="round"
                     onPointerDown={(event) => {
-                      if (event.button !== 0 || !editable) return;
-                      const surface = surfaceRef.current?.getBoundingClientRect();
-                      if (!surface) return;
+                      const point = worldPoint(event);
+                      if (event.button !== 0 || !editable || !point) return;
                       event.stopPropagation();
+                      movedRef.current = false;
+                      if (pending) return;
                       tubeDragRef.current = {
                         id: tube.id,
-                        offsetY: (event.clientY - surface.top) / zoom - origin.y - middleY,
-                        offsetX:
-                          (event.clientX - surface.left) / zoom - origin.x - (tube.midX ?? b.x),
+                        offsetX: point.x - route.midX,
+                        offsetY: point.y - route.midY,
+                        start: point,
                         moved: false,
                       };
                       (event.target as Element).setPointerCapture?.(event.pointerId);
@@ -480,13 +487,21 @@ export function Canvas(props: CanvasProps) {
                     onClick={(event) => {
                       event.stopPropagation();
                       if (movedRef.current) return;
+                      const point = worldPoint(event);
+                      if (pending && editable && point) {
+                        onConnectTube(tube.id, point);
+                        return;
+                      }
+                      setTubePoint(point);
                       onSelectTube(tube.id);
                       onSelect(null);
                     }}
                   >
                     <title>
                       {editable
-                        ? "Mangueira — clique para selecionar, arraste para reposicionar"
+                        ? pending
+                          ? "Emendar nesta mangueira"
+                          : "Mangueira — clique para selecionar, arraste para reposicionar"
                         : "Mangueira — pare a simulação para editar"}
                     </title>
                   </path>
@@ -499,26 +514,34 @@ export function Canvas(props: CanvasProps) {
                       opacity={0.35}
                     />
                   )}
-                  <path
-                    d={path}
-                    className="pointer-events-none fill-none stroke-air-dim"
-                    strokeWidth={5}
-                    strokeLinejoin="round"
-                  />
+                  {!pilot && (
+                    <path
+                      d={path}
+                      className="pointer-events-none fill-none stroke-air-dim"
+                      strokeWidth={5}
+                      strokeLinejoin="round"
+                    />
+                  )}
                   <path
                     d={path}
                     className={cn(
                       "pointer-events-none fill-none",
-                      conflicted ? "stroke-destructive" : charged ? "stroke-air" : "stroke-muted",
+                      conflicted
+                        ? "stroke-destructive"
+                        : charged
+                          ? "stroke-air"
+                          : pilot
+                            ? "stroke-steel"
+                            : "stroke-muted",
                     )}
-                    strokeWidth={3}
+                    strokeWidth={pilot ? 2 : 3}
                     strokeLinejoin="round"
-                    strokeDasharray={charged && !conflicted ? "10 8" : undefined}
+                    strokeDasharray={pilot ? "7 5" : charged && !conflicted ? "10 8" : undefined}
                   >
                     {charged && !conflicted && (
                       <animate
                         attributeName="stroke-dashoffset"
-                        from="18"
+                        from={pilot ? "12" : "18"}
                         to="0"
                         dur="0.6s"
                         repeatCount="indefinite"
@@ -530,37 +553,58 @@ export function Canvas(props: CanvasProps) {
             })}
           </svg>
 
-          {/* botão de remoção da mangueira selecionada, ancorado no cotovelo da linha */}
+          {pending && "tubeId" in pending && (
+            <div
+              style={{ left: pending.point.x - 6, top: pending.point.y - 6 }}
+              className="pointer-events-none absolute z-10 size-3 animate-pulse rounded-full bg-primary"
+            />
+          )}
+
+          {/* ações da mangueira selecionada, ao lado do ponto clicado */}
           {(() => {
-            if (!editable) return null;
+            if (!editable || pending) return null;
             const tube = circuit.tubes.find((item) => item.id === selectedTubeId);
             if (!tube) return null;
-            const a = portPosition(tube.from.componentId, tube.from.portId);
-            const b = portPosition(tube.to.componentId, tube.to.portId);
-            if (!a || !b) return null;
-            const midX = tube.midX ?? b.x;
-            const midY = tube.midY ?? a.y + (b.y - a.y) / 2;
+            const route = tubeRoute(circuit, tube);
+            if (!route) return null;
+            const point = tubePoint ?? { x: route.midX, y: route.midY };
             return (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onDeleteTube(tube.id);
-                }}
-                title="Remover esta mangueira (Delete)"
-                aria-label="Remover esta mangueira"
-                style={{ left: midX - 11, top: midY - 11 }}
-                className="absolute z-10 flex size-[22px] items-center justify-center rounded-full border border-destructive bg-background text-destructive shadow-sm transition-colors hover:bg-destructive hover:text-background"
+              <div
+                style={{ left: point.x + 10, top: point.y - 32 }}
+                className="absolute z-10 flex gap-1"
               >
-                <X className="size-3.5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onConnectTube(tube.id, point);
+                  }}
+                  title="Emendar outra mangueira neste ponto"
+                  aria-label="Emendar outra mangueira neste ponto"
+                  className="flex size-[22px] items-center justify-center rounded-full border border-primary bg-background text-primary shadow-sm transition-colors hover:bg-primary hover:text-background"
+                >
+                  <Plus className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onDeleteTube(tube.id);
+                  }}
+                  title="Remover esta mangueira (Delete)"
+                  aria-label="Remover esta mangueira"
+                  className="flex size-[22px] items-center justify-center rounded-full border border-destructive bg-background text-destructive shadow-sm transition-colors hover:bg-destructive hover:text-background"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
             );
           })()}
 
           {circuit.components.map((comp) => {
             const def = CATALOG[comp.type];
             const transformedSize = componentSize(comp);
-            const isSignal = comp.type === "valve32" || comp.type === "valve52";
+            const isSignal = isDirectionalValve(comp.type);
             const sensorOn =
               comp.type === "sensor"
                 ? comp.trigger === "retracted"
@@ -584,7 +628,7 @@ export function Canvas(props: CanvasProps) {
                     "animate-pulse drop-shadow-[0_0_8px_var(--color-destructive)]",
                 )}
               >
-                {selectedId === comp.id && editable && (
+                {selectedId === comp.id && editable && !pending && (
                   <button
                     type="button"
                     onPointerDown={(event) => event.stopPropagation()}
@@ -632,6 +676,7 @@ export function Canvas(props: CanvasProps) {
                         comp={comp}
                         stroke={runtime.strokes[comp.id] ?? 0}
                         actuated={!!solved.actuated[comp.id]}
+                        actuatedRight={!!solved.actuated[rightSide(comp.id)]}
                         signal={isSignal ? !!runtime.signals[comp.id] : sensorOn}
                         pressurizedPorts={solved.pressurized}
                         count={runtime.counts?.[comp.id] ?? 0}
@@ -645,35 +690,43 @@ export function Canvas(props: CanvasProps) {
                   const active = solved.pressurized.has(key);
                   const invalid = invalidPorts.has(key);
                   const conflicted = solved.conflicts.has(key);
-                  const pending =
-                    pendingPort?.componentId === comp.id && pendingPort.portId === port.id;
+                  const isStart =
+                    pending !== null &&
+                    "portId" in pending &&
+                    pending.componentId === comp.id &&
+                    pending.portId === port.id;
+                  const isJunction = comp.type === "junction";
+                  const name = portName(comp, port.id);
+                  const title = isJunction
+                    ? "Emenda"
+                    : `${name.charAt(0).toUpperCase()}${name.slice(1)} — ${PORT_ROLE[port.kind]}`;
                   return (
                     <button
                       key={port.id}
                       type="button"
-                      title={
-                        editable
-                          ? `Porta ${port.label} — ${PORT_ROLE[port.kind]}`
-                          : "Pare a simulação para ligar mangueiras"
-                      }
+                      title={editable ? title : "Pare a simulação para ligar mangueiras"}
                       disabled={!editable}
+                      // a emenda é só o ponto: arrastar por ele move, clicar liga
+                      onPointerDown={isJunction ? (event) => startDrag(event, comp) : undefined}
                       onClick={(event) => {
                         event.stopPropagation();
+                        if (isJunction && movedRef.current) return;
                         onPortClick(comp.id, port.id);
                       }}
-                      aria-label={`Porta ${port.label}, ${PORT_ROLE[port.kind]}`}
+                      aria-label={title}
                       style={{ left: port.x - 7, top: port.y - 7 }}
                       className={cn(
                         "absolute size-3.5 rounded-full border-2 transition-colors opacity-75 hover:opacity-100",
                         invalid
                           ? "animate-pulse border-destructive bg-destructive opacity-100 ring-4 ring-destructive/30"
-                          : pending
+                          : isStart
                             ? "border-primary bg-primary"
                             : conflicted
                               ? "border-destructive bg-destructive"
                               : active
                                 ? "border-air bg-air"
                                 : "border-steel bg-background hover:border-primary",
+                        isJunction && !isStart && !invalid && "opacity-0 hover:opacity-100",
                       )}
                     ></button>
                   );

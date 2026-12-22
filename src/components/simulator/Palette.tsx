@@ -1,5 +1,6 @@
 import { CATALOG_LIST, FAMILIES } from "@/lib/pneumatics/catalog";
 import type { ComponentType } from "@/lib/pneumatics/types";
+import { SymbolPreview } from "./SymbolPreview";
 
 interface PaletteProps {
   onAdd: (type: ComponentType) => void;
@@ -8,10 +9,8 @@ interface PaletteProps {
 }
 
 /**
- * Paleta em grade: cada componente é um quadrado com a sigla técnica em
- * destaque e o nome curto abaixo. A lista vertical crescia demais conforme a
- * biblioteca aumentava; a grade mostra o dobro de itens na mesma altura e o
- * nome completo continua acessível pelo `title` (tooltip nativo).
+ * Menu de componentes em grade: cada item mostra o próprio símbolo e o nome
+ * completo, o mesmo usado na Biblioteca. A descrição aparece como dica.
  */
 export function Palette({ onAdd, editable }: PaletteProps) {
   return (
@@ -43,16 +42,15 @@ export function Palette({ onAdd, editable }: PaletteProps) {
                     type="button"
                     draggable={editable}
                     disabled={!editable}
-                    title={item.name}
-                    aria-label={item.name}
+                    title={item.description}
                     onDragStart={(event) => event.dataTransfer.setData("text/component", item.type)}
                     onClick={() => onAdd(item.type)}
-                    className="flex aspect-square w-full cursor-grab flex-col items-center justify-center gap-1 rounded-sm border border-border bg-surface p-1.5 text-center transition-colors hover:border-primary hover:bg-surface-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-surface"
+                    className="flex h-full w-full cursor-grab flex-col items-center gap-2 rounded-sm border border-border bg-surface px-1.5 py-2 text-center transition-colors hover:border-primary hover:bg-surface-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-surface"
                   >
-                    <span className="font-mono text-[13px] font-semibold leading-none text-foreground">
-                      {item.short}
+                    <span aria-hidden className="pointer-events-none flex h-12 items-center">
+                      <SymbolPreview type={item.type} maxWidth={92} maxHeight={48} />
                     </span>
-                    <span className="line-clamp-3 text-[10px] leading-tight text-muted-foreground">
+                    <span className="flex flex-1 items-center text-[11px] leading-tight text-foreground">
                       {item.name}
                     </span>
                   </button>

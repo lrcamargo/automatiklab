@@ -1,4 +1,5 @@
-import type { Circuit } from "./types";
+import { JUNCTION_SIZE } from "./routing";
+import type { Circuit, PlacedComponent, Tube } from "./types";
 
 /*
  * Os circuitos de exemplo seguem o traçado usado na apostila:
@@ -15,13 +16,28 @@ import type { Circuit } from "./types";
  *     esquerda desse barramento, próximas ao corpo do diagrama (um pouco
  *     abaixo dele, para não afastar o desenho).
  *
- * A constante abaixo é a altura desse barramento; todas as mangueiras de
- * alimentação usam esse mesmo `midY` para desenhar uma linha única.
+ * As posições fazem as portas ligadas caírem na mesma coluna ou na mesma
+ * altura, e por isso nenhuma mangueira precisa de ajuste manual. A constante
+ * abaixo é a altura do barramento: a fonte, a unidade de preparação e as
+ * emendas das derivações ficam todas nela.
  */
-const SUPPLY_RAIL_Y = 560;
+const SUPPLY_RAIL_Y = 600;
 
-/** Altura das linhas de pilotagem que atravessam o desenho. */
-const PILOT_RAIL_Y = 320;
+/** Emenda centrada em um ponto do barramento. */
+const junction = (id: string, x: number, y = SUPPLY_RAIL_Y): PlacedComponent => ({
+  id,
+  type: "junction",
+  x: x - JUNCTION_SIZE / 2,
+  y: y - JUNCTION_SIZE / 2,
+  label: "",
+});
+
+const tube = (id: string, from: [string, string], to: [string, string]): Tube => ({
+  id,
+  medium: "pneumatic",
+  from: { componentId: from[0], portId: from[1] },
+  to: { componentId: to[0], portId: to[1] },
+});
 
 /**
  * Circuito didático de dupla ação: dois comandos 3/2 pilotam uma 5/2 de dupla
@@ -34,7 +50,7 @@ export function basicCircuit(): Circuit {
       {
         id: "cil1",
         type: "cylinderDouble",
-        x: 120,
+        x: 246,
         y: 0,
         label: "1A1",
         speed: 0.8,
@@ -74,106 +90,45 @@ export function basicCircuit(): Circuit {
       {
         id: "z1",
         type: "conservationUnit",
-        x: -290,
-        y: 604,
+        x: -340,
+        y: SUPPLY_RAIL_Y - 52,
         label: "0Z1",
       },
-      { id: "src1", type: "source", x: -470, y: 610, label: "1P1", pressure: 0.6 },
+      {
+        id: "src1",
+        type: "source",
+        x: -460,
+        y: SUPPLY_RAIL_Y - 42,
+        label: "1P1",
+        pressure: 0.6,
+      },
       // escapes da direcional 5/2: portas 3 e 5
-      { id: "ex3", type: "exhaust", x: 260, y: 380, label: "3" },
-      { id: "ex5", type: "exhaust", x: 318, y: 380, label: "5" },
-      { id: "exS1", type: "exhaust", x: -52, y: 530, label: "3" },
-      { id: "exS2", type: "exhaust", x: 568, y: 530, label: "3" },
+      { id: "ex5", type: "exhaust", x: 260, y: 352, label: "5" },
+      { id: "ex3", type: "exhaust", x: 318, y: 352, label: "3" },
+      { id: "exS1", type: "exhaust", x: -52, y: 512, label: "3" },
+      { id: "exS2", type: "exhaust", x: 568, y: 512, label: "3" },
+      junction("j1", -64),
+      junction("j2", 306),
     ],
     tubes: [
-      // fonte -> unidade de preparação
-      {
-        id: "t1",
-        medium: "pneumatic",
-        from: { componentId: "src1", portId: "P" },
-        to: { componentId: "z1", portId: "P" },
-        midY: SUPPLY_RAIL_Y,
-      },
-      // barramento de alimentação: unidade -> direcional -> comandos
-      {
-        id: "t2",
-        medium: "pneumatic",
-        from: { componentId: "z1", portId: "A" },
-        to: { componentId: "v1", portId: "P" },
-        midY: SUPPLY_RAIL_Y,
-      },
-      {
-        id: "t3",
-        medium: "pneumatic",
-        from: { componentId: "z1", portId: "A" },
-        to: { componentId: "s1", portId: "P" },
-        midY: SUPPLY_RAIL_Y,
-      },
-      {
-        id: "t4",
-        medium: "pneumatic",
-        from: { componentId: "v1", portId: "P" },
-        to: { componentId: "s2", portId: "P" },
-        midY: SUPPLY_RAIL_Y,
-      },
+      tube("t1", ["src1", "P"], ["z1", "P"]),
+      // barramento de alimentação, com uma emenda para cada derivação
+      tube("t2", ["z1", "A"], ["j1", "P"]),
+      tube("t3", ["j1", "P"], ["s1", "P"]),
+      tube("t4", ["j1", "P"], ["j2", "P"]),
+      tube("t5", ["j2", "P"], ["v1", "P"]),
+      tube("t6", ["j2", "P"], ["s2", "P"]),
       // linhas de pilotagem para os dois lados da direcional
-      {
-        id: "t5",
-        medium: "pneumatic",
-        from: { componentId: "s1", portId: "A" },
-        to: { componentId: "v1", portId: "12" },
-        midY: PILOT_RAIL_Y,
-      },
-      {
-        id: "t6",
-        medium: "pneumatic",
-        from: { componentId: "s2", portId: "A" },
-        to: { componentId: "v1", portId: "14" },
-        midY: PILOT_RAIL_Y,
-      },
+      tube("t7", ["s1", "A"], ["v1", "14"]),
+      tube("t8", ["s2", "A"], ["v1", "12"]),
       // linhas de trabalho subindo até o cilindro
-      {
-        id: "t7",
-        medium: "pneumatic",
-        from: { componentId: "v1", portId: "A" },
-        to: { componentId: "cil1", portId: "A" },
-        midY: 160,
-      },
-      {
-        id: "t8",
-        medium: "pneumatic",
-        from: { componentId: "v1", portId: "B" },
-        to: { componentId: "cil1", portId: "B" },
-        midY: 140,
-      },
-      {
-        id: "t9",
-        medium: "pneumatic",
-        from: { componentId: "v1", portId: "R1" },
-        to: { componentId: "ex3", portId: "R" },
-        midY: 356,
-      },
-      {
-        id: "t10",
-        medium: "pneumatic",
-        from: { componentId: "v1", portId: "R2" },
-        to: { componentId: "ex5", portId: "R" },
-        midY: 356,
-      },
-      {
-        id: "t11",
-        medium: "pneumatic",
-        from: { componentId: "s1", portId: "R" },
-        to: { componentId: "exS1", portId: "R" },
-        midY: 510,
-      },
-      {
-        id: "t12",
-        medium: "pneumatic",
-        from: { componentId: "s2", portId: "R" },
-        to: { componentId: "exS2", portId: "R" },
-        midY: 510,
-      },
+      tube("t9", ["v1", "B"], ["cil1", "A"]),
+      tube("t10", ["v1", "A"], ["cil1", "B"]),
+      // escapes
+      tube("t11", ["v1", "R1"], ["ex3", "R"]),
+      tube("t12", ["v1", "R2"], ["ex5", "R"]),
+      tube("t13", ["s1", "R"], ["exS1", "R"]),
+      tube("t14", ["s2", "R"], ["exS2", "R"]),
     ],
   };
 }
@@ -188,7 +143,7 @@ export function springReturnCircuit(): Circuit {
       {
         id: "cil1",
         type: "cylinderSingle",
-        x: 120,
+        x: 230,
         y: 0,
         label: "1A1",
         speed: 1,
@@ -215,64 +170,80 @@ export function springReturnCircuit(): Circuit {
       {
         id: "z1",
         type: "conservationUnit",
-        x: -290,
-        y: 604,
+        x: -340,
+        y: SUPPLY_RAIL_Y - 52,
         label: "0Z1",
       },
-      { id: "src1", type: "source", x: -470, y: 610, label: "1P1", pressure: 0.6 },
-      { id: "ex3", type: "exhaust", x: 268, y: 380, label: "3" },
-      { id: "exS1", type: "exhaust", x: -52, y: 530, label: "3" },
+      {
+        id: "src1",
+        type: "source",
+        x: -460,
+        y: SUPPLY_RAIL_Y - 42,
+        label: "1P1",
+        pressure: 0.6,
+      },
+      { id: "ex3", type: "exhaust", x: 268, y: 352, label: "3" },
+      { id: "exS1", type: "exhaust", x: -52, y: 512, label: "3" },
+      junction("j1", -64),
     ],
     tubes: [
+      tube("t1", ["src1", "P"], ["z1", "P"]),
+      tube("t2", ["z1", "A"], ["j1", "P"]),
+      tube("t3", ["j1", "P"], ["s1", "P"]),
+      tube("t4", ["j1", "P"], ["v1", "P"]),
+      tube("t5", ["s1", "A"], ["v1", "12"]),
+      tube("t6", ["v1", "A"], ["cil1", "A"]),
+      tube("t7", ["v1", "R"], ["ex3", "R"]),
+      tube("t8", ["s1", "R"], ["exS1", "R"]),
+    ],
+  };
+}
+
+/** Altura do barramento no ciclo automático, abaixo da válvula de partida. */
+const CYCLE_RAIL_Y = 800;
+
+/**
+ * Ciclo automático: os dois botões do circuito de dupla ação dão lugar a fins
+ * de curso. A alavanca 1S3 alimenta o fim de curso recuado: ligada, o cilindro
+ * vai e volta; desligada, ele termina o ciclo e para recuado.
+ */
+export function automaticCycleCircuit(): Circuit {
+  const base = basicCircuit();
+  return {
+    components: [
+      ...base.components.map((component): PlacedComponent => {
+        switch (component.id) {
+          case "s1":
+            return { ...component, actuation: "rolete", targetId: "cil1", trigger: "retracted" };
+          case "s2":
+            return { ...component, actuation: "rolete", targetId: "cil1", trigger: "extended" };
+          case "j1":
+            // a primeira derivação passa a alimentar a partida, um pouco à esquerda
+            return junction("j1", -78, CYCLE_RAIL_Y);
+          case "z1":
+          case "src1":
+          case "j2":
+            return { ...component, y: component.y + CYCLE_RAIL_Y - SUPPLY_RAIL_Y };
+          default:
+            return component;
+        }
+      }),
       {
-        id: "t1",
-        medium: "pneumatic",
-        from: { componentId: "src1", portId: "P" },
-        to: { componentId: "z1", portId: "P" },
-        midY: SUPPLY_RAIL_Y,
+        id: "s3",
+        type: "valve32",
+        actuation: "alavanca",
+        returnType: "mola",
+        x: -214,
+        y: 584,
+        label: "1S3",
       },
-      {
-        id: "t2",
-        medium: "pneumatic",
-        from: { componentId: "z1", portId: "A" },
-        to: { componentId: "v1", portId: "P" },
-        midY: SUPPLY_RAIL_Y,
-      },
-      {
-        id: "t3",
-        medium: "pneumatic",
-        from: { componentId: "z1", portId: "A" },
-        to: { componentId: "s1", portId: "P" },
-        midY: SUPPLY_RAIL_Y,
-      },
-      {
-        id: "t4",
-        medium: "pneumatic",
-        from: { componentId: "s1", portId: "A" },
-        to: { componentId: "v1", portId: "12" },
-        midY: PILOT_RAIL_Y,
-      },
-      {
-        id: "t5",
-        medium: "pneumatic",
-        from: { componentId: "v1", portId: "A" },
-        to: { componentId: "cil1", portId: "A" },
-        midY: 160,
-      },
-      {
-        id: "t6",
-        medium: "pneumatic",
-        from: { componentId: "v1", portId: "R" },
-        to: { componentId: "ex3", portId: "R" },
-        midY: 356,
-      },
-      {
-        id: "t7",
-        medium: "pneumatic",
-        from: { componentId: "s1", portId: "R" },
-        to: { componentId: "exS1", portId: "R" },
-        midY: 510,
-      },
+      { id: "exS3", type: "exhaust", x: -66, y: 716, label: "3" },
+    ],
+    tubes: [
+      // o barramento alimenta a partida, e ela alimenta o fim de curso recuado
+      ...base.tubes.map((item) => (item.id === "t3" ? tube("t3", ["j1", "P"], ["s3", "P"]) : item)),
+      tube("t15", ["s3", "A"], ["s1", "P"]),
+      tube("t16", ["s3", "R"], ["exS3", "R"]),
     ],
   };
 }

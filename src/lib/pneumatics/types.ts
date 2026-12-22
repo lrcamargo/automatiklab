@@ -25,7 +25,9 @@ export type ComponentType =
   | "conservationUnit"
   | "rotaryMotor"
   | "rotaryOscillator"
-  | "rotaryCylinder";
+  | "rotaryCylinder"
+  /** emenda em T entre mangueiras; criada na linha, fora do menu */
+  | "junction";
 
 export type PortDomain = "pneumatic";
 export type PortKind = "supply" | "work" | "exhaust" | "control";
@@ -38,14 +40,16 @@ export interface PortDef {
   y: number;
   kind: PortKind;
   domain: PortDomain;
+  /** lado para o qual a porta aponta, já com giro e espelho */
+  dx?: -1 | 0 | 1;
+  dy?: -1 | 0 | 1;
 }
 
 export interface ComponentDef {
   type: ComponentType;
   name: string;
-  short: string;
   description: string;
-  family: "alimentacao" | "comando" | "atuacao" | "sinal";
+  family: "alimentacao" | "comando" | "fluxo" | "atuacao" | "sinal";
   width: number;
   height: number;
   /** portas funcionais fixas; portas de piloto são calculadas pela configuração */
@@ -226,5 +230,11 @@ export interface SolveResult {
   /** posição comutada de cada válvula direcional principal */
   actuated: Record<string, boolean>;
 }
+
+/**
+ * Chave do comando do lado direito de uma válvula, em `signals` e nas posições.
+ * A chave do lado esquerdo é o próprio id do componente.
+ */
+export const rightSide = (componentId: string) => `${componentId}:right`;
 
 export const portKey = (componentId: string, portId: string) => `${componentId}:${portId}`;

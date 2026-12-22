@@ -24,31 +24,31 @@ export const Route = createFileRoute("/roadmap")({
 });
 
 const DONE = [
-  "Alinhamento visual de portas desconectadas e afastadas, sem aproximar os componentes",
+  "Alinhamento de portas nos dois eixos ao arrastar, sem encostar os componentes",
+  "Emendas em T entre mangueiras e linhas de pilotagem tracejadas",
   "Validação prévia das portas obrigatórias, com bloqueio da simulação e conectores destacados",
   "Válvulas direcionais 3/2, 4/2, 5/2 e 5/3 com pilotagem 12/14 e memória",
   "Cilindros de simples e dupla ação, cilindro rotativo e motores pneumáticos simples e reversível",
-  "Paleta expansível e primeiros elementos de alimentação: compressores, preparação, partida e distribuidor",
+  "Menu com símbolo e nome de cada componente, incluindo os elementos de alimentação",
   "Acionamentos por botão, alavanca, pedal, mola, piloto, servo-piloto e solenoides",
   "Bancada inicial limpa, menu de exemplos, impressão com enquadramento automático e projetos salvos no navegador",
   "Aviso de alterações não salvas, recuperação do circuito e confirmação ao excluir projetos",
-  "Fim de curso: válvula 3/2 com rolete ligada a um cilindro",
+  "Fim de curso no menu e exemplo de ciclo automático",
   "Unidade de pressão à escolha (MPa, bar, kPa ou psi) e conversão de projetos antigos",
   "Versionamento SemVer beta, entrega incremental e Biblioteca com miniaturas expansíveis em modal",
 ];
 
 const PREPARED = [
-  "Revisão visual em andamento: escape rápido e elemento OU",
-  "Implementados e em conferência: elemento E, temporizadora, retenção e reguladoras de fluxo",
+  "Símbolos redesenhados pelo material do SENAI, em conferência: retenção, escape rápido, controle de fluxo unidirecional, temporizadora, motores, compressores e unidades de preparação",
+  "Válvula de partida: falta uma referência para conferir o símbolo",
   "Solenoides disponíveis graficamente, ainda sem domínio elétrico ou energização",
 ];
 
 const NEXT = [
-  "Correções de comportamento: válvulas 4/2 e 5/3, retenção, botão com trava e motores",
-  "Exemplo de ciclo automático e sequência com dois cilindros",
+  "Correções de comportamento: retenção, botão momentâneo, motores e escape bloqueado",
+  "Exemplo de sequência com dois cilindros",
   "Variantes do acionamento por rolete (fixo, articulado/escamoteável e respectivos sentidos)",
-  "Concluir a revisão visual dos símbolos restantes contra as referências",
-  "Junções em T visíveis nas linhas e operação em telas pequenas",
+  "Operação em telas pequenas",
   "Modelo físico de pressão, vazão, volume, força, consumo e perdas",
   "Cores técnicas ANSI e validações em níveis de erro, advertência e recomendação",
   "Produção e rede de distribuição, exercícios guiados e modo de falhas",

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { ComponentGlyph } from "@/components/simulator/ComponentGlyph";
+import { SymbolPreview } from "@/components/simulator/SymbolPreview";
 import {
   Dialog,
   DialogContent,
@@ -11,18 +11,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CATALOG_LIST, FAMILIES } from "@/lib/pneumatics/catalog";
-import type { ComponentDef, ComponentType, PlacedComponent } from "@/lib/pneumatics/types";
+import type { ComponentDef, ComponentType, PortDef } from "@/lib/pneumatics/types";
 
-/** Símbolos ainda em revisão não são apresentados como referência validada. */
+/** Símbolos redesenhados ou sem referência, à espera de aprovação. */
 const SYMBOLS_IN_REVIEW = new Set<ComponentType>([
-  "quickExhaust",
-  "valveOr",
-  "checkValve",
+  "compressor",
+  "variableCompressor",
+  "startupValve",
+  "lubrifil",
+  "conservationUnit",
+  "rotaryMotor",
+  "rotaryOscillator",
   "valveTimer",
+  "checkValve",
+  "quickExhaust",
   "throttleOneWay",
 ]);
 
+/** A emenda faz parte da mangueira e não aparece na Biblioteca. */
+type LibraryType = Exclude<ComponentType, "junction">;
+
 const INDUSTRIAL_CONTEXT: Record<ComponentDef["family"], string> = {
+  fluxo:
+    "A seleção considera vazão nominal, sentido de montagem, posição em relação ao atuador e nível de ruído admitido no ambiente.",
   alimentacao:
     "Na especificação real, sua capacidade e qualidade devem acompanhar a vazão, a pressão e o nível de contaminação tolerado pelos equipamentos a jusante.",
   comando:
@@ -33,7 +44,7 @@ const INDUSTRIAL_CONTEXT: Record<ComponentDef["family"], string> = {
     "É usado para automatizar sequências e intertravamentos localmente, muitas vezes reduzindo a necessidade de sensores ou controladores elétricos.",
 };
 
-const INDUSTRIAL_USE: Record<ComponentType, string> = {
+const INDUSTRIAL_USE: Record<LibraryType, string> = {
   source:
     "Alimenta bancadas e circuitos com pressão ajustada, representando uma fonte ideal com controle de pressão incorporado.",
   compressor:
@@ -82,28 +93,6 @@ const INDUSTRIAL_USE: Record<ComponentType, string> = {
 
 function LibrarySymbol({ item }: { item: ComponentDef }) {
   const [open, setOpen] = useState(false);
-  const comp: PlacedComponent = {
-    id: `library-${item.type}`,
-    type: item.type,
-    x: 0,
-    y: 0,
-    label: item.short,
-    actuation: item.type.startsWith("valve") ? "botao" : undefined,
-    returnType: item.type.startsWith("valve") ? "mola" : undefined,
-    pressure: ["source", "compressor", "variableCompressor"].includes(item.type) ? 0.6 : undefined,
-    restriction: item.type === "throttle" || item.type === "throttleOneWay" ? 1 : undefined,
-  };
-  const scale = Math.min(0.72, 104 / item.width, 76 / item.height);
-  const symbol = (
-    <ComponentGlyph
-      comp={comp}
-      stroke={0}
-      actuated={false}
-      signal={false}
-      pressurizedPorts={new Set<string>()}
-    />
-  );
-
   return (
     <>
       <button
@@ -112,14 +101,7 @@ function LibrarySymbol({ item }: { item: ComponentDef }) {
         title={`Ampliar símbolo de ${item.name}`}
         className="float-right ml-4 flex h-24 w-28 items-center justify-center overflow-hidden rounded-sm border border-border bg-background transition-colors hover:border-primary"
       >
-        <span style={{ width: item.width * scale, height: item.height * scale }}>
-          <span
-            className="block"
-            style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: item.width }}
-          >
-            {symbol}
-          </span>
-        </span>
+        <SymbolPreview type={item.type} maxWidth={104} maxHeight={76} />
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -129,7 +111,7 @@ function LibrarySymbol({ item }: { item: ComponentDef }) {
             <DialogDescription>{item.description}</DialogDescription>
           </DialogHeader>
           <div className="flex min-h-56 items-center justify-center overflow-auto rounded-md border border-border bg-background p-6">
-            {symbol}
+            <SymbolPreview type={item.type} maxWidth={560} maxHeight={220} />
           </div>
           <div className="grid gap-3 text-sm sm:grid-cols-2">
             <section className="rounded-sm border border-border p-4">
@@ -143,9 +125,8 @@ function LibrarySymbol({ item }: { item: ComponentDef }) {
                 Conexões pneumáticas
               </h3>
               <p className="mt-2 leading-relaxed text-muted-foreground">
-                {item.ports
-                  .map((port) => `${port.label} — ${PORT_KIND_LABEL[port.kind]}`)
-                  .join(" · ") || "Este símbolo não possui portas pneumáticas externas."}
+                {item.ports.map(describePort).join(" · ") ||
+                  "Este símbolo não possui portas pneumáticas externas."}
               </p>
             </section>
             <section className="rounded-sm border border-border p-4 sm:col-span-2">
@@ -153,7 +134,8 @@ function LibrarySymbol({ item }: { item: ComponentDef }) {
                 Aplicação industrial
               </h3>
               <p className="mt-2 leading-relaxed text-muted-foreground">
-                {INDUSTRIAL_USE[item.type]} {INDUSTRIAL_CONTEXT[item.family]}
+                {item.type !== "junction" && INDUSTRIAL_USE[item.type]}{" "}
+                {INDUSTRIAL_CONTEXT[item.family]}
               </p>
             </section>
           </div>
@@ -169,6 +151,10 @@ const PORT_KIND_LABEL = {
   exhaust: "exaustão",
   control: "pilotagem",
 } as const;
+
+/** Fonte, compressor e silenciador têm uma única conexão, sem número. */
+const describePort = ({ label, kind }: PortDef) =>
+  label ? `${label} (${PORT_KIND_LABEL[kind]})` : PORT_KIND_LABEL[kind];
 
 export const Route = createFileRoute("/biblioteca")({
   head: () => ({
@@ -205,8 +191,9 @@ function LibraryPage() {
 
         <p className="mt-5 max-w-3xl border-l-2 border-primary pl-4 font-mono text-xs leading-relaxed text-muted-foreground">
           Numeração normalizada: 1 (P) = alimentação/pressão · 2 (A) e 4 (B) = trabalho/saída · 3
-          (R) e 5 (S) = exaustão · 14 e 12 = pilotagem pneumática. As portas piloto aparecem quando
-          esse acionamento é escolhido nas propriedades da válvula.
+          (R) e 5 (S) = exaustão · 14 e 12 = pilotagem pneumática: o 12 liga 1 a 2 e o 14 liga 1 a
+          4. As portas piloto aparecem quando esse acionamento é escolhido nas propriedades da
+          válvula.
         </p>
 
         {FAMILIES.map((family) => (
@@ -217,23 +204,20 @@ function LibraryPage() {
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {CATALOG_LIST.filter((item) => item.family === family.id).map((item) => (
                 <article key={item.type} className="rounded-md border border-border bg-surface p-5">
-                  {SYMBOLS_IN_REVIEW.has(item.type) ? (
-                    <p className="mb-4 rounded-sm border border-dashed border-border px-3 py-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-                      Símbolo em revisão visual
-                    </p>
-                  ) : (
-                    <LibrarySymbol item={item} />
-                  )}
+                  <LibrarySymbol item={item} />
                   <h3 className="text-base font-semibold">{item.name}</h3>
+                  {SYMBOLS_IN_REVIEW.has(item.type) && (
+                    <p className="mt-1 font-mono text-[10px] uppercase tracking-widest text-primary">
+                      Símbolo em conferência
+                    </p>
+                  )}
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {item.description}
                   </p>
                   <p className="mt-3 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
                     {item.ports.length
-                      ? `Portas: ${item.ports
-                          .map((port) => `${port.label} (${PORT_KIND_LABEL[port.kind]})`)
-                          .join(" · ")}`
-                      : "Componente de sinal, sem portas pneumáticas"}
+                      ? `Portas: ${item.ports.map(describePort).join(" · ")}`
+                      : "Sem portas pneumáticas"}
                   </p>
                 </article>
               ))}
@@ -242,8 +226,8 @@ function LibraryPage() {
         ))}
 
         <div className="mt-12 rounded-md border border-dashed border-border p-5 text-sm text-muted-foreground">
-          Esta biblioteca é gerada diretamente do catálogo da bancada. Os componentes presentes, mas
-          ainda em revisão visual, são acompanhados no{" "}
+          Encontrou um símbolo diferente do seu material de aula? O que já foi corrigido e o que vem
+          a seguir está no{" "}
           <Link to="/roadmap" className="text-primary underline underline-offset-4">
             roadmap
           </Link>

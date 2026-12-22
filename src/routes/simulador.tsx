@@ -24,17 +24,25 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CATALOG, hasPneumaticPilot, portsForComponent } from "@/lib/pneumatics/catalog";
+import {
+  freePosition,
+  initialVariant,
+  isDirectCommand,
+  isDirectionalValve,
+  isSpring,
+  portsForComponent,
+} from "@/lib/pneumatics/catalog";
 import {
   countAttachedTubes,
+  connect,
   nextTechnicalLabel,
   limitSwitchTarget,
   removeComponent,
   removeTube,
   sanitizeCircuit,
-  validateConnection,
+  type ConnectionPoint,
 } from "@/lib/pneumatics/circuit";
-import { basicCircuit, springReturnCircuit } from "@/lib/pneumatics/presets";
+import { automaticCycleCircuit, basicCircuit, springReturnCircuit } from "@/lib/pneumatics/presets";
 import {
   DEFAULT_PROJECT_NAME,
   clearDraft,
@@ -47,7 +55,12 @@ import {
 import { pressureReviewMessage } from "@/lib/pneumatics/pressure";
 import { useSimulation } from "@/lib/pneumatics/useSimulation";
 import { strokeDirection } from "@/lib/pneumatics/engine";
-import type { Circuit, ComponentType, PlacedComponent } from "@/lib/pneumatics/types";
+import {
+  rightSide,
+  type Circuit,
+  type ComponentType,
+  type PlacedComponent,
+} from "@/lib/pneumatics/types";
 
 export const Route = createFileRoute("/simulador")({
   head: () => ({
@@ -82,9 +95,8 @@ function SimulatorPage() {
   const [running, setRunning] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedTubeId, setSelectedTubeId] = useState<string | null>(null);
-  const [pendingPort, setPendingPort] = useState<{ componentId: string; portId: string } | null>(
-    null,
-  );
+  /** início da mangueira em criação: uma porta ou um ponto de outra mangueira */
+  const [pending, setPending] = useState<ConnectionPoint | null>(null);
   const [blockedId, setBlockedId] = useState<string | null>(null);
   /** projeto aberto: nome exibido e id gravado (vazio enquanto nunca foi salvo) */
   const [projectName, setProjectName] = useState(DEFAULT_PROJECT_NAME);
@@ -194,28 +206,47 @@ function SimulatorPage() {
   /** clique direto no símbolo: respeita o tipo de acionamento configurado */
   const activateComponent = (comp: PlacedComponent) => {
     setSelectedId(comp.id);
-    if (comp.type === "valve32" || comp.type === "valve52") {
+    if (isDirectionalValve(comp.type)) {
       const cylinder = limitSwitchTarget(circuit, comp);
       if (cylinder) {
         flagBlocked(comp.id);
         showMessage(`Este fim de curso é acionado pelo cilindro ${cylinder.label}.`);
         return;
       }
-      if (hasPneumaticPilot(comp.actuation)) {
+      const left = isDirectCommand(comp.actuation);
+      const right = isDirectCommand(comp.returnType);
+      if (!left && !right) {
         flagBlocked(comp.id);
-        showMessage("Esta válvula deve ser comandada pela porta piloto 14.");
+        const pilots = portsForComponent(comp).filter((port) => port.kind === "control");
+        showMessage(
+          pilots.length > 0
+            ? `Esta válvula é comandada pelo piloto ${pilots.map((port) => port.label).join(" ou ")}.`
+            : "O comando elétrico será habilitado no módulo de eletropneumática.",
+        );
         return;
       }
-      if (comp.actuation?.startsWith("solenoide") || comp.actuation?.startsWith("servoSolenoide")) {
-        flagBlocked(comp.id);
-        showMessage("O comando elétrico será habilitado no módulo de eletropneumática.");
+
+      const leftKey = comp.id;
+      const rightKey = rightSide(comp.id);
+      if (comp.type === "valve53") {
+        // cada clique passa à próxima posição: centro, esquerda, direita
+        const wasLeft = !!runtime.signals[leftKey];
+        const wasRight = !!runtime.signals[rightKey];
+        const goLeft = left && !wasLeft && !wasRight;
+        setSignal(leftKey, goLeft);
+        setSignal(rightKey, right && !goLeft && !wasRight);
         return;
       }
-      if (comp.actuation === "botao" && comp.returnType === "mola") {
-        setSignal(comp.id, true);
-        setTimeout(() => setSignal(comp.id, false), 700);
+
+      const key = left && !(right && solved.actuated[comp.id]) ? leftKey : rightKey;
+      const springReturn = isSpring(comp.returnType) || isSpring(comp.actuation);
+      const type = key === leftKey ? comp.actuation : comp.returnType;
+      // sem mola, a válvula guarda a posição e basta um toque
+      if (!springReturn || (type === "botao" && comp.momentary !== false)) {
+        setSignal(key, true);
+        setTimeout(() => setSignal(key, false), 700);
       } else {
-        toggleSignal(comp.id);
+        toggleSignal(key);
       }
       return;
     }
@@ -234,20 +265,22 @@ function SimulatorPage() {
     [circuit, selectedId],
   );
 
-  const addComponent = (type: ComponentType, x = 96, y = 96) => {
+  const addComponent = (item: ComponentType, position?: { x: number; y: number }) => {
     if (running) {
       showMessage("Pause a simulação para montar o circuito.");
       return;
     }
-    const def = CATALOG[type];
+    const variant = initialVariant(item);
+    const { type } = variant;
     const id = nextId(type);
+    const { x, y } = position ?? freePosition(circuit, type);
     const comp: PlacedComponent = {
       id,
-      type,
+      ...variant,
       x,
       y,
-      label: nextTechnicalLabel(type, circuit.components),
-      momentary: type === "valve32" || type === "valve52" ? true : undefined,
+      label: nextTechnicalLabel(item, circuit.components),
+      momentary: isDirectionalValve(type) && type !== "valve53" ? true : undefined,
       pressure:
         type === "source" || type === "compressor" || type === "variableCompressor"
           ? 0.6
@@ -275,18 +308,6 @@ function SimulatorPage() {
           ? 10
           : undefined,
       initialOpen: type === "startupValve" ? true : undefined,
-      actuation:
-        type === "valve32" || type === "valve52" || type === "valve42"
-          ? "botao"
-          : type === "valve53"
-            ? "pilotoDuplo"
-            : undefined,
-      returnType:
-        type === "valve32" || type === "valve52" || type === "valve42"
-          ? "mola"
-          : type === "valve53"
-            ? "centragemMolas"
-            : undefined,
       preset: type === "counter" ? 1 : undefined,
       speed:
         type.startsWith("cylinder") ||
@@ -297,7 +318,6 @@ function SimulatorPage() {
           : undefined,
       springAction: type === "cylinderSingle" ? "retornoMola" : undefined,
       cushioning: type.startsWith("cylinder") ? "nenhum" : undefined,
-      trigger: type === "sensor" ? "extended" : undefined,
       delay: type === "valveTimer" ? 2 : undefined,
       restriction: type === "throttle" || type === "throttleOneWay" ? 1 : undefined,
     };
@@ -333,7 +353,7 @@ function SimulatorPage() {
     setCircuit((previous) => removeComponent(previous, id));
 
     if (selectedId === id) setSelectedId(null);
-    if (pendingPort?.componentId === id) setPendingPort(null);
+    setPending(null);
 
     showMessage(
       attached > 0
@@ -349,32 +369,44 @@ function SimulatorPage() {
     deleteComponent(selectedId);
   };
 
-  const handlePortClick = (componentId: string, portId: string) => {
+  /** Cria a mangueira entre o início escolhido e o ponto clicado. */
+  const connectTo = (target: ConnectionPoint) => {
     if (running) {
       showMessage("Pause a simulação para ligar mangueiras.");
       return;
     }
-    if (!pendingPort) {
-      setPendingPort({ componentId, portId });
+    if (!pending) {
+      setPending(target);
       return;
     }
-    if (pendingPort.componentId === componentId && pendingPort.portId === portId) {
-      setPendingPort(null);
+    const result = connect(circuit, pending, target, nextId);
+    if (!result.valid) {
+      showMessage(result.message);
       return;
     }
-    const from = pendingPort;
-    const to = { componentId, portId };
-    const validation = validateConnection(circuit, from, to);
-    if (!validation.valid) {
-      showMessage(validation.message);
-      return;
-    }
-    setCircuit((previous) => ({
-      ...previous,
-      tubes: [...previous.tubes, { id: nextId("tube"), medium: validation.medium, from, to }],
-    }));
-    setPendingPort(null);
+    setCircuit(result.circuit);
+    setPending(null);
+    setSelectedTubeId(null);
   };
+
+  const handlePortClick = (componentId: string, portId: string) => {
+    const samePort =
+      pending &&
+      "portId" in pending &&
+      pending.componentId === componentId &&
+      pending.portId === portId;
+    if (samePort) setPending(null);
+    else connectTo({ componentId, portId });
+  };
+
+  useEffect(() => {
+    if (!pending) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPending(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pending]);
 
   const deleteTube = (id: string) => {
     if (running) {
@@ -383,6 +415,7 @@ function SimulatorPage() {
     }
     setCircuit((previous) => removeTube(previous, id));
     if (selectedTubeId === id) setSelectedTubeId(null);
+    setPending(null);
     showMessage("Mangueira removida.");
   };
 
@@ -404,7 +437,7 @@ function SimulatorPage() {
     setCanvasFocusToken((value) => value + 1);
     setSelectedId(null);
     setSelectedTubeId(null);
-    setPendingPort(null);
+    setPending(null);
     reset();
   };
 
@@ -486,7 +519,7 @@ function SimulatorPage() {
   const printTechnicalDiagram = () => {
     setSelectedId(null);
     setSelectedTubeId(null);
-    setPendingPort(null);
+    setPending(null);
     window.setTimeout(() => window.print(), 80);
   };
 
@@ -507,7 +540,7 @@ function SimulatorPage() {
         <Button type="button" onClick={reset} variant="outline" size="sm">
           <RotateCcw className="size-4" /> Reiniciar
         </Button>
-        <DropdownMenu open={examplesOpen} onOpenChange={setExamplesOpen}>
+        <DropdownMenu modal={false} open={examplesOpen} onOpenChange={setExamplesOpen}>
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
@@ -539,6 +572,14 @@ function SimulatorPage() {
               }}
             >
               Cilindro de dupla ação
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                loadPreset(automaticCycleCircuit());
+                setExamplesOpen(false);
+              }}
+            >
+              Ciclo automático com fins de curso
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -594,7 +635,7 @@ function SimulatorPage() {
             solved={solved}
             selectedId={selectedId}
             selectedTubeId={selectedTubeId}
-            pendingPort={pendingPort}
+            pending={pending}
             onSelect={setSelectedId}
             onSelectTube={setSelectedTubeId}
             onDeleteComponent={deleteComponent}
@@ -604,10 +645,11 @@ function SimulatorPage() {
             focusToken={canvasFocusToken}
             onMove={moveComponent}
             onPortClick={handlePortClick}
+            onConnectTube={(tubeId, point) => connectTo({ tubeId, point })}
             onActivate={activateComponent}
             blockedId={blockedId}
             invalidPorts={invalidPorts}
-            onDropComponent={(type, x, y) => addComponent(type as ComponentType, x, y)}
+            onDropComponent={(type, x, y) => addComponent(type as ComponentType, { x, y })}
           />
           <div className="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
             {connectionMessage && (
@@ -625,9 +667,9 @@ function SimulatorPage() {
                 Conflito: uma linha alimentada está ligada diretamente ao escape.
               </div>
             )}
-            {pendingPort && (
+            {pending && (
               <div className="rounded-sm border border-primary bg-surface px-3 py-1.5 text-xs">
-                Selecione a porta de destino para concluir a mangueira
+                Clique na porta de destino ou em um ponto de outra mangueira. Esc cancela.
               </div>
             )}
           </div>
@@ -654,7 +696,9 @@ function SimulatorPage() {
               </li>
               <li className="flex justify-between">
                 <span className="text-muted-foreground">Componentes</span>
-                <span>{circuit.components.length}</span>
+                <span>
+                  {circuit.components.filter((component) => component.type !== "junction").length}
+                </span>
               </li>
               <li className="flex justify-between">
                 <span className="text-muted-foreground">Mangueiras</span>

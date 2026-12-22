@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { portsForComponent } from "./catalog";
-import { nextTechnicalLabel, sanitizeCircuit, tubePath, validateConnection } from "./circuit";
+import { nextTechnicalLabel, sanitizeCircuit, validateConnection } from "./circuit";
+import { tubePath } from "./routing";
 import { springReturnCircuit } from "./presets";
 import type { PlacedComponent } from "./types";
 
@@ -37,8 +38,8 @@ describe("modelo de circuito", () => {
     const circuit = springReturnCircuit();
     const duplicate = validateConnection(
       circuit,
-      { componentId: "z1", portId: "A" },
-      { componentId: "v1", portId: "P" },
+      { componentId: "s1", portId: "A" },
+      { componentId: "v1", portId: "12" },
     );
     const valid = validateConnection(
       circuit,
