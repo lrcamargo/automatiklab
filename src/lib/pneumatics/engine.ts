@@ -1,5 +1,5 @@
 import { hasPneumaticPilot, isDirectionalValve, isSpring, pilotPorts } from "./catalog";
-import { limitSwitchTarget } from "./circuit";
+import { limitSwitchTarget, sensorReached } from "./circuit";
 import {
   portKey,
   rightSide,
@@ -68,8 +68,7 @@ const limitSwitchActive = (
 ) => {
   const target = limitSwitchTarget(circuit, comp);
   if (!target) return false;
-  const stroke = runtime.strokes[target.id] ?? 0;
-  return comp.trigger === "retracted" ? stroke <= 0.02 : stroke >= 0.98;
+  return sensorReached(comp, runtime.strokes[target.id] ?? 0);
 };
 
 /**

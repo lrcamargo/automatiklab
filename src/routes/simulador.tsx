@@ -35,14 +35,21 @@ import {
 import {
   countAttachedTubes,
   connect,
+  cylinderSensors,
   nextTechnicalLabel,
   limitSwitchTarget,
   removeComponent,
   removeTube,
   sanitizeCircuit,
+  sensorPosition,
   type ConnectionPoint,
 } from "@/lib/pneumatics/circuit";
-import { automaticCycleCircuit, basicCircuit, springReturnCircuit } from "@/lib/pneumatics/presets";
+import {
+  automaticCycleCircuit,
+  basicCircuit,
+  springReturnCircuit,
+  twoCylinderCircuit,
+} from "@/lib/pneumatics/presets";
 import {
   DEFAULT_PROJECT_NAME,
   clearDraft,
@@ -302,10 +309,14 @@ function SimulatorPage() {
     [circuit, selectedId],
   );
 
-  const addComponent = (item: ComponentType, position?: { x: number; y: number }) => {
+  const addComponent = (
+    item: ComponentType,
+    position?: { x: number; y: number },
+    patch: Partial<PlacedComponent> = {},
+  ): PlacedComponent | null => {
     if (running) {
       showMessage("Pause a simulação para montar o circuito.");
-      return;
+      return null;
     }
     const variant = initialVariant(item);
     const { type } = variant;
@@ -357,9 +368,26 @@ function SimulatorPage() {
       cushioning: type.startsWith("cylinder") ? "nenhum" : undefined,
       delay: type === "valveTimer" ? 2 : undefined,
       restriction: type === "throttle" || type === "throttleOneWay" ? 1 : undefined,
+      ...patch,
     };
     setCircuit((prev) => ({ ...prev, components: [...prev.components, comp] }));
     setSelectedId(id);
+    return comp;
+  };
+
+  /** Fim de curso novo para um cilindro: o primeiro avançado, o segundo recuado. */
+  const addSensor = (cylinderId: string) => {
+    const extended = cylinderSensors(circuit, cylinderId).some(
+      (sensor) => sensorPosition(sensor) === 1,
+    );
+    const sensor = addComponent("sensor", undefined, {
+      targetId: cylinderId,
+      sensorPosition: extended ? 0 : 1,
+    });
+    if (!sensor) return;
+    // o cilindro continua selecionado para ajustar o ponto ou inserir outro
+    setSelectedId(cylinderId);
+    showMessage(`${sensor.label} inserido na bancada e ligado ao cilindro.`);
   };
 
   const moveComponent = (id: string, x: number, y: number) =>
@@ -368,12 +396,12 @@ function SimulatorPage() {
       components: prev.components.map((c) => (c.id === id ? { ...c, x, y } : c)),
     }));
 
-  const patchSelected = (patch: Partial<PlacedComponent>) =>
+  const patchComponent = (id: string | null, patch: Partial<PlacedComponent>) =>
     setCircuit((previous) =>
       sanitizeCircuit({
         ...previous,
         components: previous.components.map((component) =>
-          component.id === selectedId ? { ...component, ...patch } : component,
+          component.id === id ? { ...component, ...patch } : component,
         ),
       }),
     );
@@ -618,6 +646,14 @@ function SimulatorPage() {
             >
               Ciclo automático com fins de curso
             </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                loadPreset(twoCylinderCircuit());
+                setExamplesOpen(false);
+              }}
+            >
+              Sequência com dois cilindros
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Button
@@ -718,7 +754,9 @@ function SimulatorPage() {
             circuit={circuit}
             selected={selected}
             runtime={runtime}
-            onChange={patchSelected}
+            onChange={(patch) => patchComponent(selectedId, patch)}
+            onChangeComponent={patchComponent}
+            onAddSensor={addSensor}
             onDelete={deleteSelected}
             onDeleteTube={deleteTube}
             editable={!running}

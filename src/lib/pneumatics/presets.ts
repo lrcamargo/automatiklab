@@ -214,9 +214,9 @@ export function automaticCycleCircuit(): Circuit {
       ...base.components.map((component): PlacedComponent => {
         switch (component.id) {
           case "s1":
-            return { ...component, actuation: "rolete", targetId: "cil1", trigger: "retracted" };
+            return { ...component, actuation: "rolete", targetId: "cil1", sensorPosition: 0 };
           case "s2":
-            return { ...component, actuation: "rolete", targetId: "cil1", trigger: "extended" };
+            return { ...component, actuation: "rolete", targetId: "cil1", sensorPosition: 1 };
           case "j1":
             // a primeira derivação passa a alimentar a partida, um pouco à esquerda
             return junction("j1", -78, CYCLE_RAIL_Y);
@@ -244,6 +244,115 @@ export function automaticCycleCircuit(): Circuit {
       ...base.tubes.map((item) => (item.id === "t3" ? tube("t3", ["j1", "P"], ["s3", "P"]) : item)),
       tube("t15", ["s3", "A"], ["s1", "P"]),
       tube("t16", ["s3", "R"], ["exS3", "R"]),
+    ],
+  };
+}
+
+/** Barramento da sequência, abaixo dos comandos. */
+const SEQUENCE_RAIL_Y = 660;
+
+/**
+ * Sequência com dois cilindros: o botão 1S1 avança 1A1; no fim do curso, 1S2
+ * avança 2A1; e, no fim do curso dele, 2S1 recua os dois.
+ */
+export function twoCylinderCircuit(): Circuit {
+  const cylinder = (id: string, x: number, label: string): PlacedComponent => ({
+    id,
+    type: "cylinderDouble",
+    x,
+    y: 0,
+    label,
+    speed: 0.8,
+  });
+  const directional = (id: string, x: number, label: string): PlacedComponent => ({
+    id,
+    type: "valve52",
+    x,
+    y: 220,
+    label,
+    actuation: "pilotoSimples",
+    returnType: "pilotoSimples",
+  });
+  const command = (id: string, x: number, label: string): PlacedComponent => ({
+    id,
+    type: "valve32",
+    x,
+    y: 440,
+    label,
+    actuation: "rolete",
+    returnType: "mola",
+  });
+  const exhaust = (id: string, x: number, y: number): PlacedComponent => ({
+    id,
+    type: "exhaust",
+    x,
+    y,
+    label: "3",
+  });
+  const rail = (id: string, x: number) => junction(id, x, SEQUENCE_RAIL_Y);
+
+  return {
+    components: [
+      cylinder("cil1", 246, "1A1"),
+      cylinder("cil2", 886, "2A1"),
+      directional("v1", 120, "1V1"),
+      directional("v2", 760, "2V1"),
+      { ...command("s1", -200, "1S1"), actuation: "botao", momentary: true },
+      { ...command("s2", 520, "1S2"), targetId: "cil1", sensorPosition: 1 },
+      { ...command("s3", 1060, "2S1"), targetId: "cil2", sensorPosition: 1 },
+      { id: "z1", type: "conservationUnit", x: -340, y: SEQUENCE_RAIL_Y - 52, label: "0Z1" },
+      {
+        id: "src1",
+        type: "source",
+        x: -460,
+        y: SEQUENCE_RAIL_Y - 42,
+        label: "1P1",
+        pressure: 0.6,
+      },
+      exhaust("ex1", 260, 352),
+      exhaust("ex2", 318, 352),
+      exhaust("ex3", 900, 352),
+      exhaust("ex4", 958, 352),
+      exhaust("exS1", -52, 572),
+      exhaust("exS2", 668, 572),
+      exhaust("exS3", 1208, 572),
+      rail("j1", -64),
+      rail("j2", 306),
+      rail("j3", 656),
+      rail("j4", 946),
+      // o sinal de 2S1 se divide para recuar os dois cilindros
+      junction("j5", 1210, 412),
+    ],
+    tubes: [
+      tube("t1", ["src1", "P"], ["z1", "P"]),
+      tube("t2", ["z1", "A"], ["j1", "P"]),
+      tube("t3", ["j1", "P"], ["s1", "P"]),
+      tube("t4", ["j1", "P"], ["j2", "P"]),
+      tube("t5", ["j2", "P"], ["v1", "P"]),
+      tube("t6", ["j2", "P"], ["j3", "P"]),
+      tube("t7", ["j3", "P"], ["s2", "P"]),
+      tube("t8", ["j3", "P"], ["j4", "P"]),
+      tube("t9", ["j4", "P"], ["v2", "P"]),
+      tube("t10", ["j4", "P"], ["s3", "P"]),
+      // pilotagem
+      tube("t11", ["s1", "A"], ["v1", "14"]),
+      tube("t12", ["s2", "A"], ["v2", "14"]),
+      tube("t13", ["s3", "A"], ["j5", "P"]),
+      tube("t14", ["j5", "P"], ["v2", "12"]),
+      { ...tube("t15", ["j5", "P"], ["v1", "12"]), midY: 412, midX: 430 },
+      // trabalho
+      tube("t16", ["v1", "B"], ["cil1", "A"]),
+      tube("t17", ["v1", "A"], ["cil1", "B"]),
+      tube("t18", ["v2", "B"], ["cil2", "A"]),
+      tube("t19", ["v2", "A"], ["cil2", "B"]),
+      // escapes
+      tube("t20", ["v1", "R2"], ["ex1", "R"]),
+      tube("t21", ["v1", "R1"], ["ex2", "R"]),
+      tube("t22", ["v2", "R2"], ["ex3", "R"]),
+      tube("t23", ["v2", "R1"], ["ex4", "R"]),
+      tube("t24", ["s1", "R"], ["exS1", "R"]),
+      tube("t25", ["s2", "R"], ["exS2", "R"]),
+      tube("t26", ["s3", "R"], ["exS3", "R"]),
     ],
   };
 }

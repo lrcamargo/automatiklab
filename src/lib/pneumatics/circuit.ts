@@ -201,6 +201,23 @@ export function limitSwitchTarget(
   return circuit.components.find((item) => item.id === component.targetId) ?? null;
 }
 
+/** Ponto do curso que aciona o fim de curso; projetos antigos só têm o lado. */
+export const sensorPosition = (component: PlacedComponent): number =>
+  component.sensorPosition ?? (component.trigger === "retracted" ? 0 : 1);
+
+/** Folga do sensor: justa nas pontas e maior no meio, onde a haste só passa. */
+export function sensorReached(component: PlacedComponent, stroke: number): boolean {
+  const position = sensorPosition(component);
+  const reach = position === 0 || position === 1 ? 0.02 : 0.06;
+  return Math.abs(stroke - position) <= reach;
+}
+
+/** Fins de curso acionados por um cilindro, do recuado para o avançado. */
+export const cylinderSensors = (circuit: Circuit, cylinderId: string): PlacedComponent[] =>
+  circuit.components
+    .filter((component) => isLimitSwitch(component) && component.targetId === cylinderId)
+    .sort((a, b) => sensorPosition(a) - sensorPosition(b));
+
 /** Remove uma única mangueira, preservando os componentes. */
 export function removeTube(circuit: Circuit, tubeId: string): Circuit {
   return tidyJunctions({

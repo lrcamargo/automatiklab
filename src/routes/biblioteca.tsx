@@ -56,7 +56,7 @@ const INDUSTRIAL_USE: Record<LibraryType, string> = {
   manifold:
     "Distribui uma alimentação comum para até oito ramais individuais em painéis e bancadas pneumáticas.",
   valve32:
-    "Comanda sinais, cilindros de simples ação, sopros e sequências de ligar/desligar. Com rolete, funciona como fim de curso e informa a posição de um cilindro.",
+    "Comanda sinais, cilindros de simples ação, sopros e sequências de ligar/desligar. Com rolete, funciona como fim de curso: é acionada pelo próprio cilindro ao chegar ao ponto escolhido no painel dele.",
   valve52: "Alterna o ar entre as duas câmaras de cilindros de dupla ação em máquinas automáticas.",
   valve42: "Comanda atuadores de dupla ação quando uma única via de escape atende ao processo.",
   valve53:

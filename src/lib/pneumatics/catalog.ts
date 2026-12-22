@@ -226,7 +226,7 @@ export const CATALOG: Record<ComponentType, ComponentDef> = {
     type: "sensor",
     name: "Fim de curso (válvula 3/2 com rolete)",
     description:
-      "Válvula 3/2 com rolete, acionada pelo cilindro escolhido no painel. Envia sinal pela porta 2 quando ele chega à posição definida.",
+      "Válvula 3/2 com rolete, acionada sozinha pelo cilindro. No painel do cilindro, escolha o sensor e o ponto do curso em que ele envia sinal pela porta 2.",
     family: "comando",
     width: 148,
     height: 110,
@@ -542,10 +542,10 @@ export const CATALOG_LIST = Object.values(CATALOG).filter(
  */
 export function initialVariant(
   type: ComponentType,
-): Pick<PlacedComponent, "type" | "actuation" | "returnType" | "trigger"> {
+): Pick<PlacedComponent, "type" | "actuation" | "returnType" | "sensorPosition"> {
   switch (type) {
     case "sensor":
-      return { type: "valve32", actuation: "rolete", returnType: "mola", trigger: "extended" };
+      return { type: "valve32", actuation: "rolete", returnType: "mola", sensorPosition: 1 };
     case "valve32":
     case "valve42":
     case "valve52":

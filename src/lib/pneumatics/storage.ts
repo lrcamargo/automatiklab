@@ -65,6 +65,7 @@ const componentSchema = z.object({
   speed: z.number().finite().optional(),
   targetId: z.string().nullable().optional(),
   trigger: z.enum(["extended", "retracted"]).optional(),
+  sensorPosition: z.number().min(0).max(1).optional(),
   pressure: z.number().finite().optional(),
   maxFlow: z.number().finite().optional(),
   volume: z.number().finite().optional(),

@@ -9,7 +9,13 @@ import {
   type PressureUnit,
 } from "@/lib/pneumatics/pressure";
 import { setPressureUnit, usePressureUnit } from "@/lib/pneumatics/usePressureUnit";
-import { isLimitSwitch, portName } from "@/lib/pneumatics/circuit";
+import {
+  cylinderSensors,
+  isLimitSwitch,
+  limitSwitchTarget,
+  portName,
+  sensorPosition,
+} from "@/lib/pneumatics/circuit";
 import { ACTUATIONS, ACTUATION_GROUPS } from "@/lib/pneumatics/types";
 import type { Circuit, PlacedComponent, RuntimeState } from "@/lib/pneumatics/types";
 import { useState } from "react";
@@ -20,6 +26,10 @@ interface PropertiesPanelProps {
   selected: PlacedComponent | null;
   runtime: RuntimeState;
   onChange: (patch: Partial<PlacedComponent>) => void;
+  /** Altera outro componente: o cilindro configura os próprios sensores. */
+  onChangeComponent: (id: string, patch: Partial<PlacedComponent>) => void;
+  /** Insere um fim de curso já ligado ao cilindro. */
+  onAddSensor: (cylinderId: string) => void;
   onDelete: () => void;
   onDeleteTube: (id: string) => void;
   /** Com a simulação rodando o painel fica somente leitura. */
@@ -64,6 +74,100 @@ function PressureInput({ value, unit, min, onChange }: PressureInputProps) {
   );
 }
 
+interface SensorPositionProps {
+  sensor: PlacedComponent;
+  title: string;
+  onChange: (position: number) => void;
+}
+
+/** Ponto do curso em que o sensor dispara: 0% é recuado e 100%, avançado. */
+function SensorPosition({ sensor, title, onChange }: SensorPositionProps) {
+  const percent = Math.round(sensorPosition(sensor) * 100);
+  const id = `sensor-${sensor.id}`;
+  const place = percent === 0 ? "recuado" : percent === 100 ? "avançado" : "no meio do curso";
+  return (
+    <div>
+      <label className="mb-1 block text-xs" htmlFor={id}>
+        {title}: {percent}% ({place})
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={percent}
+        onChange={(event) => onChange(Number(event.target.value) / 100)}
+        className="w-full accent-[var(--color-primary)]"
+      />
+    </div>
+  );
+}
+
+interface CylinderSensorsProps {
+  circuit: Circuit;
+  cylinder: PlacedComponent;
+  onChangeSensor: (id: string, patch: Partial<PlacedComponent>) => void;
+  onAdd: () => void;
+}
+
+/** Fins de curso que o cilindro aciona e o ponto do curso de cada um. */
+function CylinderSensors({ circuit, cylinder, onChangeSensor, onAdd }: CylinderSensorsProps) {
+  const sensors = cylinderSensors(circuit, cylinder.id);
+  const available = circuit.components.filter(
+    (component) => isLimitSwitch(component) && !limitSwitchTarget(circuit, component),
+  );
+  return (
+    <div>
+      <h3 className={labelClass}>Sensores de posição</h3>
+      <p className="mb-2 text-[11px] leading-snug text-muted-foreground">
+        Ao chegar ao ponto marcado, o cilindro aciona o fim de curso sozinho.
+      </p>
+      <ul className="space-y-2">
+        {sensors.map((sensor) => (
+          <li key={sensor.id} className="rounded-sm border border-border p-2">
+            <SensorPosition
+              sensor={sensor}
+              title={sensor.label}
+              onChange={(position) => onChangeSensor(sensor.id, { sensorPosition: position })}
+            />
+            <button
+              type="button"
+              onClick={() => onChangeSensor(sensor.id, { targetId: null })}
+              className="text-[11px] text-destructive hover:underline"
+              aria-label={`Desligar o sensor ${sensor.label} deste cilindro`}
+            >
+              desligar do cilindro
+            </button>
+          </li>
+        ))}
+      </ul>
+      {available.length > 0 && (
+        <select
+          className={`${fieldClass} mt-2`}
+          aria-label="Usar um fim de curso da bancada"
+          value=""
+          onChange={(event) => onChangeSensor(event.target.value, { targetId: cylinder.id })}
+        >
+          <option value="">Usar um fim de curso da bancada…</option>
+          {available.map((component) => (
+            <option key={component.id} value={component.id}>
+              {component.label}
+            </option>
+          ))}
+        </select>
+      )}
+      <button
+        type="button"
+        onClick={onAdd}
+        className="mt-2 w-full rounded-sm border border-primary px-2 py-1.5 text-xs text-primary transition-colors hover:bg-primary hover:text-background"
+      >
+        Inserir novo fim de curso
+      </button>
+    </div>
+  );
+}
+
 /** Outra ponta de uma mangueira; peças sem identificação aparecem pelo nome. */
 function describeRemote(component: PlacedComponent, portId: string) {
   switch (component.type) {
@@ -83,6 +187,8 @@ export function PropertiesPanel({
   selected,
   runtime,
   onChange,
+  onChangeComponent,
+  onAddSensor,
   onDelete,
   onDeleteTube,
   editable,
@@ -426,27 +532,17 @@ export function PropertiesPanel({
               ))}
             </select>
           </div>
-          <div>
-            <label className={labelClass} htmlFor="trigger">
-              Aciona com o cilindro
-            </label>
-            <select
-              id="trigger"
-              className={fieldClass}
-              value={selected.trigger ?? "extended"}
-              onChange={(event) =>
-                onChange({ trigger: event.target.value as "extended" | "retracted" })
-              }
-            >
-              <option value="extended">Avançado (fim do curso)</option>
-              <option value="retracted">Recuado (início do curso)</option>
-            </select>
-            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-              {selected.targetId
-                ? "A válvula comuta sozinha quando o cilindro chega a essa posição."
-                : "Escolha um cilindro para usar esta válvula como fim de curso."}
+          {selected.targetId ? (
+            <SensorPosition
+              sensor={selected}
+              title="Ponto do curso que aciona"
+              onChange={(position) => onChange({ sensorPosition: position })}
+            />
+          ) : (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              Escolha um cilindro para a válvula comutar sozinha. Sem ele, só o clique a aciona.
             </p>
-          </div>
+          )}
         </>
       )}
 
@@ -508,6 +604,15 @@ export function PropertiesPanel({
             <option value="regulavel">Amortecimento regulável</option>
           </select>
         </div>
+      )}
+
+      {(selected.type === "cylinderSingle" || selected.type === "cylinderDouble") && (
+        <CylinderSensors
+          circuit={circuit}
+          cylinder={selected}
+          onChangeSensor={onChangeComponent}
+          onAdd={() => onAddSensor(selected.id)}
+        />
       )}
 
       {(selected.type === "cylinderSingle" ||

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { formatPressure } from "@/lib/pneumatics/pressure";
+import { sensorPosition, sensorReached } from "@/lib/pneumatics/circuit";
 import { usePressureUnit } from "@/lib/pneumatics/usePressureUnit";
 import { CATALOG, VALVE_COMMANDS, isSpring, portsForComponent } from "@/lib/pneumatics/catalog";
 import type { ActuationType, PlacedComponent } from "@/lib/pneumatics/types";
@@ -14,6 +15,8 @@ interface GlyphProps {
   pressurizedPorts: Set<string>;
   /** contador pneumático: leitura atual do mostrador */
   count?: number;
+  /** cilindro: fins de curso que ele aciona */
+  sensors?: PlacedComponent[];
   technical?: boolean;
 }
 
@@ -388,6 +391,7 @@ export function ComponentGlyph({
   signal,
   pressurizedPorts,
   count = 0,
+  sensors = [],
   technical = false,
 }: GlyphProps) {
   const pressureUnit = usePressureUnit();
@@ -718,6 +722,16 @@ export function ComponentGlyph({
       const pistonX = bodyX + 20 + stroke * 104;
       const midY = bodyY + bodyH / 2;
 
+      // sensores no mesmo ponto dividem uma marca
+      const marks = [...new Set(sensors.map(sensorPosition))].map((position) => {
+        const here = sensors.filter((sensor) => sensorPosition(sensor) === position);
+        return {
+          position,
+          label: here.map((sensor) => sensor.label).join(" "),
+          reached: !technical && here.some((sensor) => sensorReached(sensor, stroke)),
+        };
+      });
+
       /** ziguezague da mola entre dois x, preenchendo a câmara */
       const springPath = (from: number, to: number) => {
         const span = Math.max(0, to - from);
@@ -739,9 +753,34 @@ export function ComponentGlyph({
           viewBox={`0 0 ${def.width} ${def.height}`}
           aria-label={`Cilindro de ${single ? "simples" : "dupla"} ação`}
         >
-          <text x={20} y={13} className="fill-foreground font-mono text-[10px] font-semibold">
+          {/* com sensores, o rótulo cede o lugar às marcas e vai para o lado da haste */}
+          <text
+            x={sensors.length ? 194 : 20}
+            y={sensors.length ? 34 : 13}
+            className="fill-foreground font-mono text-[10px] font-semibold"
+          >
             {comp.label}
           </text>
+          {marks.map(({ position, label, reached }) => {
+            const x = bodyX + 20 + position * 104;
+            return (
+              <g key={position}>
+                <path
+                  d={`M${x} 12 V${bodyY}`}
+                  className={reached ? "stroke-signal" : "stroke-steel"}
+                  strokeWidth={reached ? 3 : 2}
+                />
+                <text
+                  x={x}
+                  y={9}
+                  textAnchor="middle"
+                  className={`font-mono text-[9px] font-semibold ${reached ? "fill-signal" : "fill-muted-foreground"}`}
+                >
+                  {label}
+                </text>
+              </g>
+            );
+          })}
           <rect
             x={bodyX}
             y={bodyY}
