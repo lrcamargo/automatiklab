@@ -9,32 +9,57 @@ os cilindros responderem — em vez de apenas rodar exemplos prontos.
 
 ## Como este projeto é desenvolvido
 
-Todo o desenvolvimento do AutoMatikLab é feito com **Lovable** em conjunto com um **assistente
-de IA**: as funcionalidades são especificadas em linguagem natural, implementadas em par com o
-assistente e sincronizadas com este repositório. Não há etapa de codificação manual fora desse
-fluxo — o que está aqui foi construído inteiramente dessa forma.
+O AutoMatikLab é desenvolvido com **Lovable** e **assistentes de IA**: as funcionalidades são
+especificadas em linguagem natural, implementadas em par com o assistente e revisadas pela
+mantenedora.
+
+1. Todo trabalho começa em uma [issue](https://github.com/lrcamargo/automatiklab/issues), com o critério de conclusão. As etapas ficam nos
+   [milestones](https://github.com/lrcamargo/automatiklab/milestones).
+2. A alteração é feita em um ramo separado e vira um pull request pequeno, ligado à issue.
+3. O GitHub verifica tipos, testes, lint e build a cada envio.
+4. Depois de aprovada, a alteração entra na `main`, que é sincronizada com o Lovable, de onde a
+   aplicação é publicada.
+
+O histórico publicado da `main` não deve ser reescrito, porque isso afeta o projeto no Lovable. As
+issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
 
 ## O que já funciona
 
-- Bancada com grade, arrastar e soltar, alinhamento horizontal/vertical entre portas afastadas, encaixe porta-a-porta, rotação, espelhamento e exclusão.
-- Biblioteca com fonte de ar, unidades de conservação completa e simplificada, escape para a
-  atmosfera, válvulas direcionais 3/2, 4/2, 5/2 e 5/3, cilindros de simples e dupla ação,
+- Bancada com grade, alinhamento visual de portas afastadas sem aproximar os componentes, rotação, espelhamento e exclusão.
+- Biblioteca e paleta expansível com alimentação ideal, compressores fixo e ajustável, unidades
+  de preparação de ar, válvula de partida, bloco distribuidor, escape para a atmosfera,
+  válvulas direcionais 3/2, 4/2, 5/2 e 5/3, cilindros de simples e dupla ação,
   cilindro rotativo, motores pneumáticos simples e reversível, elementos lógicos, temporizadora,
   contador, retenção, escape rápido e reguladoras de fluxo.
 - Os cartões da Biblioteca mostram miniaturas dos símbolos já validados; ao clicar, abrem um
   modal com desenho ampliado e grupos de informação sobre função, aplicação industrial e conexões.
   Itens ainda não aprovados permanecem identificados como revisão visual.
-- Acionamentos configuráveis por válvula: botão, alavanca, pedal, rolete, mola, piloto,
-  servo-piloto e solenoides.
-- Pilotagem pneumática real pelas portas 14 e 12, com memória nas válvulas de duplo piloto.
+- Acionamentos configuráveis nas válvulas 3/2 e 5/2: botão, alavanca, pedal, rolete, mola, piloto
+  e servo-piloto. Solenoides estão disponíveis só como desenho.
+- Pilotagem pneumática pelas portas 12 e 14, com memória nas válvulas 5/2 de duplo piloto.
 - Propagação topológica de alimentação e escape, movimento dos cilindros, detecção de conflito
   e validação das portas obrigatórias antes de iniciar a simulação.
 - Impressão/PDF somente do circuito, com enquadramento automático e sem cabeçalhos da interface ou do editor.
 - Persistência local dos circuitos no navegador: salvar, abrir, renomear, excluir e
   exportar/importar em `.json`.
+- Proteção do trabalho: aviso antes de trocar um circuito com alterações, recuperação do circuito
+  não salvo e confirmação ao excluir um projeto.
 - Bancada inicia limpa; o menu **Exemplos** oferece primeiro o circuito de simples ação e depois
   o de dupla ação. Ao carregar, o circuito é centralizado automaticamente na área visível.
 - Circuitos de exemplo e testes automatizados do núcleo pneumático.
+
+## Limitações conhecidas
+
+- As válvulas 4/2 e 5/3 têm símbolo e portas, mas ainda não comutam na bancada
+  ([#28](https://github.com/lrcamargo/automatiklab/issues/28)).
+- A retenção ainda deixa o ar passar nos dois sentidos ([#31](https://github.com/lrcamargo/automatiklab/issues/31)).
+- O botão com trava se comporta como momentâneo ([#32](https://github.com/lrcamargo/automatiklab/issues/32)).
+- O fim de curso não está na paleta, então ainda não há ciclos automáticos ([#41](https://github.com/lrcamargo/automatiklab/issues/41)).
+- Vazão, volume e obstrução são gravados no projeto, mas ainda não afetam a simulação
+  ([#59](https://github.com/lrcamargo/automatiklab/issues/59)).
+- A montagem exige tela de computador ([#46](https://github.com/lrcamargo/automatiklab/issues/46)).
+
+As aulas guiadas ainda não existem; a estrutura está planejada em [#54](https://github.com/lrcamargo/automatiklab/issues/54).
 
 ## Tecnologias
 
@@ -50,9 +75,9 @@ fluxo — o que está aqui foi construído inteiramente dessa forma.
 O projeto requer **Node.js 22.12 ou superior**.
 
 ```sh
-git clone <url-deste-repositorio>
+git clone https://github.com/lrcamargo/automatiklab.git
 cd automatiklab
-npm install
+npm ci
 npm run dev
 ```
 
@@ -68,7 +93,7 @@ npm run build
 ## Núcleo pneumático
 
 O simulador usa um modelo topológico leve: linhas ideais propagam alimentação e escape entre
-portas conectadas, enquanto as válvulas de sinal comandam os pilotos 14 e 12. Pressão, vazão,
+portas conectadas, enquanto as válvulas de sinal comandam os pilotos 12 e 14. Pressão, vazão,
 força e perdas quantitativas ainda não fazem parte desta etapa — o foco é a lógica de comando,
 que é o que os materiais didáticos de pneumática exercitam.
 
@@ -82,7 +107,7 @@ As principais camadas ficam em `src/lib/pneumatics`:
 | `engine.ts`        | Solucionador topológico, posições das válvulas, temporizadores e contadores |
 | `presets.ts`       | Circuitos de exemplo                                                        |
 | `useSimulation.ts` | Laço de simulação em React                                                  |
-| `storage.ts`       | Persistência em `localStorage`, validação por esquema e import/export       |
+| `storage.ts`       | Projetos e rascunho em `localStorage`, validação e import/export            |
 
 A bancada e a simbologia SVG ficam em `src/components/simulator`.
 
@@ -92,6 +117,9 @@ A bancada e a simbologia SVG ficam em `src/components/simulator`.
 - TikTok: [@lercamargo](https://tiktok.com/@lercamargo)
 
 ## Referências
+
+Ferramentas usadas como comparação de experiência, sem valor de norma, estão em
+[`docs/referencias-de-produto.md`](docs/referencias-de-produto.md).
 
 A simbologia segue a ISO 1219 e o material didático de pneumática do SENAI utilizado como
 referência técnica (numeração DIN ISO 5599-3: `1` alimentação, `2`/`4` utilização, `3`/`5`

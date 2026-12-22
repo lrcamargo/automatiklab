@@ -14,6 +14,13 @@ import type { Circuit } from "./types";
  */
 
 const STORAGE_KEY = "automatiklab.projects.v1";
+/** Cópia do conteúdo bruto quando a lista inteira não pôde ser lida. */
+const BACKUP_KEY = "automatiklab.projects.backup";
+/** Circuito em edição que ainda não foi salvo como projeto. */
+const DRAFT_KEY = "automatiklab.draft.v1";
+
+export const MAX_PROJECT_NAME = 80;
+export const DEFAULT_PROJECT_NAME = "Circuito sem título";
 
 /** Versão do formato gravado. Serve para migrações futuras. */
 export const STORAGE_VERSION = 1;
@@ -109,9 +116,16 @@ function toCircuit(parsed: z.infer<typeof circuitSchema>): Circuit {
   } as Circuit;
 }
 
+/** Nome sem espaços nas pontas e dentro do limite aceito na gravação. */
+export function normalizeProjectName(name: string): string {
+  return Array.from(name.trim()).slice(0, MAX_PROJECT_NAME).join("").trim();
+}
+
 export const projectSchema = z.object({
   id: z.string().min(1),
-  name: z.string().min(1).max(80),
+  // Versões anteriores gravavam nomes acima do limite: encurtar em vez de
+  // recusar traz esses projetos de volta à lista.
+  name: z.string().transform((name) => normalizeProjectName(name) || "Sem título"),
   createdAt: z.string(),
   updatedAt: z.string(),
   circuit: circuitSchema,
@@ -150,32 +164,88 @@ function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }
 
-/**
- * Lê o envelope. Qualquer falha — chave ausente, JSON inválido, esquema
- * incompatível — devolve lista vazia em vez de lançar: um projeto corrompido
- * não pode impedir o simulador de abrir.
- */
-export function loadProjects(): StoredProject[] {
-  if (!isBrowser()) return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = envelopeSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) return [];
-    // descarta individualmente projetos cujo circuito não valida
-    return parsed.data.projects.flatMap((entry) => {
-      const project = projectSchema.safeParse(entry);
-      if (!project.success) return [];
-      return [{ ...project.data, circuit: toCircuit(project.data.circuit) }];
+/** O navegador recusou a gravação: armazenamento cheio ou bloqueado. */
+export class StorageWriteError extends Error {
+  constructor(cause: unknown) {
+    super("O navegador não conseguiu gravar. Exporte o circuito em .json para não perdê-lo.", {
+      cause,
     });
-  } catch {
-    return [];
+    this.name = "StorageWriteError";
   }
 }
 
-function persist(projects: StoredProject[]): void {
+function write(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (error) {
+    throw new StorageWriteError(error);
+  }
+}
+
+interface StoredCollection {
+  projects: StoredProject[];
+  /** itens que não validam: ficam fora da lista, mas voltam na gravação */
+  unreadable: unknown[];
+  /** conteúdo bruto, quando nem o envelope pôde ser lido */
+  corrupted: string | null;
+}
+
+/**
+ * Lê o envelope. Qualquer falha — chave ausente, JSON inválido, esquema
+ * incompatível — devolve lista vazia em vez de lançar: um projeto corrompido
+ * não pode impedir o simulador de abrir. O que não foi lido é devolvido à
+ * parte, para que a próxima gravação não o apague.
+ */
+function readCollection(): StoredCollection {
+  const empty: StoredCollection = { projects: [], unreadable: [], corrupted: null };
+  if (!isBrowser()) return empty;
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return empty;
+    const parsed = envelopeSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return { ...empty, corrupted: raw };
+    const collection: StoredCollection = { ...empty };
+    collection.projects = [];
+    collection.unreadable = [];
+    for (const entry of parsed.data.projects) {
+      const project = projectSchema.safeParse(entry);
+      if (project.success) {
+        collection.projects.push({
+          ...project.data,
+          circuit: toCircuit(project.data.circuit),
+        });
+      } else {
+        collection.unreadable.push(entry);
+      }
+    }
+    return collection;
+  } catch {
+    return { ...empty, corrupted: raw };
+  }
+}
+
+export function loadProjects(): StoredProject[] {
+  return readCollection().projects;
+}
+
+/** Quantos projetos gravados existem, mas não puderam ser lidos. */
+export function countUnreadableProjects(): number {
+  return readCollection().unreadable.length;
+}
+
+/** Lê, altera e regrava a lista sem perder o que não pôde ser lido. */
+function updateProjects(change: (projects: StoredProject[]) => StoredProject[]): void {
   if (!isBrowser()) return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, projects }));
+  const { projects, unreadable, corrupted } = readCollection();
+  if (corrupted !== null) write(BACKUP_KEY, corrupted);
+  write(
+    STORAGE_KEY,
+    JSON.stringify({
+      version: STORAGE_VERSION,
+      projects: [...change(projects), ...unreadable],
+    }),
+  );
 }
 
 export function listProjects(): ProjectSummary[] {
@@ -200,34 +270,34 @@ function newId(): string {
  * data de criação; sem `id`, cria um novo. Devolve o projeto gravado.
  */
 export function saveProject(name: string, circuit: Circuit, id?: string): StoredProject {
-  const projects = loadProjects();
   const now = new Date().toISOString();
   const clean = sanitizeCircuit(circuit);
-  const existing = id ? projects.find((project) => project.id === id) : undefined;
+  const existing = id ? getProject(id) : null;
   const saved: StoredProject = {
     id: existing?.id ?? newId(),
-    name: name.trim() || "Sem título",
+    name: normalizeProjectName(name) || "Sem título",
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     circuit: clean,
   };
-  const next = existing
-    ? projects.map((project) => (project.id === saved.id ? saved : project))
-    : [...projects, saved];
-  persist(next);
+  updateProjects((projects) =>
+    existing
+      ? projects.map((project) => (project.id === saved.id ? saved : project))
+      : [...projects, saved],
+  );
   return saved;
 }
 
 export function deleteProject(id: string): void {
-  persist(loadProjects().filter((project) => project.id !== id));
+  updateProjects((projects) => projects.filter((project) => project.id !== id));
 }
 
 export function renameProject(id: string, name: string): void {
   const now = new Date().toISOString();
-  persist(
-    loadProjects().map((project) =>
+  updateProjects((projects) =>
+    projects.map((project) =>
       project.id === id
-        ? { ...project, name: name.trim() || project.name, updatedAt: now }
+        ? { ...project, name: normalizeProjectName(name) || project.name, updatedAt: now }
         : project,
     ),
   );
@@ -235,6 +305,51 @@ export function renameProject(id: string, name: string): void {
 
 export function getProject(id: string): StoredProject | null {
   return loadProjects().find((project) => project.id === id) ?? null;
+}
+
+const draftSchema = z.object({
+  name: z.string(),
+  projectId: z.string(),
+  savedAt: z.string(),
+  circuit: circuitSchema,
+});
+
+/** Circuito em edição, guardado à parte dos projetos até a pessoa salvar. */
+export interface CircuitDraft {
+  name: string;
+  /** projeto de origem; vazio quando o circuito nunca foi salvo */
+  projectId: string;
+  savedAt: string;
+  circuit: Circuit;
+}
+
+export function saveDraft(draft: Omit<CircuitDraft, "savedAt">): void {
+  if (!isBrowser()) return;
+  write(DRAFT_KEY, JSON.stringify({ ...draft, savedAt: new Date().toISOString() }));
+}
+
+export function loadDraft(): CircuitDraft | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = draftSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return null;
+    // o projeto de origem pode ter sido excluído em outra aba
+    const projectId = getProject(parsed.data.projectId) ? parsed.data.projectId : "";
+    return { ...parsed.data, projectId, circuit: toCircuit(parsed.data.circuit) };
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraft(): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // sem acesso ao armazenamento não há rascunho para apagar
+  }
 }
 
 /** Serializa um circuito para download em `.json`. */
@@ -269,7 +384,7 @@ export function importProject(
   if (wrapped.success) {
     return {
       ok: true,
-      name: wrapped.data.name ?? "Circuito importado",
+      name: normalizeProjectName(wrapped.data.name ?? "") || "Circuito importado",
       circuit: sanitizeCircuit(toCircuit(wrapped.data.circuit)),
     };
   }

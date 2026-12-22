@@ -1,3 +1,3 @@
 /** Versão pública do AutoMatikLab; sincronizada por scripts/set-version.mjs. */
-export const APP_VERSION = "0.9.0-beta.20";
+export const APP_VERSION = "0.9.0-beta.21";
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
