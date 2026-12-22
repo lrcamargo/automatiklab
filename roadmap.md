@@ -39,6 +39,8 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
       semicírculo e remoção dos traços laterais das caixas das válvulas.
 - [x] Proteger os projetos salvos: aviso de alterações, recuperação do circuito não salvo,
       confirmação ao excluir e preservação de registros que não puderem ser lidos.
+- [x] Escolher a unidade de pressão (MPa, bar, kPa ou psi) e converter projetos antigos de bar
+      para MPa.
 - [x] Verificar tipos, testes, lint e build automaticamente no GitHub.
 - [ ] Revisão visual dos símbolos contra a norma, em navegadores desktop.
 - [ ] Junções em T visíveis nas linhas (o motor já as resolve).
@@ -47,7 +49,7 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
 ## Correções antes de novos recursos
 
 - [ ] Etapa 2: comutação da 4/2 e da 5/3, regra única dos pilotos 12 e 14, botões, retenção,
-      motores, escape bloqueado, válvula de partida e migração de bar para MPa (#28 a #40).
+      motores, escape bloqueado e válvula de partida (#28 a #40).
 - [ ] Etapa 3: fim de curso na paleta e primeiro ciclo automático (#41 a #43).
 - [ ] Etapa 4: ajuste à tela, desfazer, telas menores e acessibilidade (#44 a #53).
 - [ ] Etapa 5: estrutura das aulas e primeira aula guiada (#54 e #55).

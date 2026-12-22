@@ -39,6 +39,8 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
 - Pilotagem pneumática pelas portas 12 e 14, com memória nas válvulas 5/2 de duplo piloto.
 - Propagação topológica de alimentação e escape, movimento dos cilindros, detecção de conflito
   e validação das portas obrigatórias antes de iniciar a simulação.
+- Pressão em MPa, bar, kPa ou psi, à escolha no painel de propriedades. O arquivo guarda sempre MPa,
+  e projetos antigos em bar são convertidos ao abrir.
 - Impressão/PDF somente do circuito, com enquadramento automático e sem cabeçalhos da interface ou do editor.
 - Persistência local dos circuitos no navegador: salvar, abrir, renomear, excluir e
   exportar/importar em `.json`.

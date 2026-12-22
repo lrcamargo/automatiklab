@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { CATALOG } from "./catalog";
 import { sanitizeCircuit } from "./circuit";
-import type { Circuit } from "./types";
+import { convertLegacyPressure, hasAmbiguousPressure } from "./pressure";
+import type { Circuit, PlacedComponent } from "./types";
 
 /**
  * Persistência local dos circuitos.
@@ -22,8 +23,12 @@ const DRAFT_KEY = "automatiklab.draft.v1";
 export const MAX_PROJECT_NAME = 80;
 export const DEFAULT_PROJECT_NAME = "Circuito sem título";
 
-/** Versão do formato gravado. Serve para migrações futuras. */
-export const STORAGE_VERSION = 1;
+/**
+ * Versão do formato gravado.
+ * 1: pressão em bar até a beta.18 e em MPa desde a beta.19, sem distinção.
+ * 2: pressão sempre em MPa.
+ */
+export const STORAGE_VERSION = 2;
 
 const componentTypeSchema = z.enum(
   Object.keys(CATALOG) as [keyof typeof CATALOG, ...(keyof typeof CATALOG)[]],
@@ -111,9 +116,23 @@ function stripUndefined<T extends object>(value: T): T {
 
 function toCircuit(parsed: z.infer<typeof circuitSchema>): Circuit {
   return {
-    components: parsed.components.map((component) => stripUndefined(component)),
+    components: parsed.components.map((component) =>
+      convertLegacyPressure(stripUndefined(component) as PlacedComponent),
+    ),
     tubes: parsed.tubes.map((tube) => stripUndefined(tube)),
   } as Circuit;
+}
+
+/**
+ * Rótulos das fontes cuja unidade não dá para saber. Olha o conteúdo gravado,
+ * antes da conversão: 10 bar viram 1 MPa, e esse 1 não é duvidoso.
+ */
+function pressuresToReview(
+  version: number | undefined,
+  circuit: z.infer<typeof circuitSchema>,
+): string[] {
+  if ((version ?? 1) >= 2) return [];
+  return circuit.components.filter(hasAmbiguousPressure).map((component) => component.label);
 }
 
 /** Nome sem espaços nas pontas e dentro do limite aceito na gravação. */
@@ -128,6 +147,8 @@ export const projectSchema = z.object({
   name: z.string().transform((name) => normalizeProjectName(name) || "Sem título"),
   createdAt: z.string(),
   updatedAt: z.string(),
+  // fontes com pressão duvidosa vindas do formato 1; some quando a pessoa salva de novo
+  pressureReview: z.array(z.string()).optional(),
   circuit: circuitSchema,
 });
 
@@ -211,9 +232,13 @@ function readCollection(): StoredCollection {
     for (const entry of parsed.data.projects) {
       const project = projectSchema.safeParse(entry);
       if (project.success) {
+        const circuit = toCircuit(project.data.circuit);
         collection.projects.push({
           ...project.data,
-          circuit: toCircuit(project.data.circuit),
+          pressureReview:
+            project.data.pressureReview ??
+            pressuresToReview(parsed.data.version, project.data.circuit),
+          circuit,
         });
       } else {
         collection.unreadable.push(entry);
@@ -308,6 +333,7 @@ export function getProject(id: string): StoredProject | null {
 }
 
 const draftSchema = z.object({
+  version: z.number().int().optional(),
   name: z.string(),
   projectId: z.string(),
   savedAt: z.string(),
@@ -320,12 +346,16 @@ export interface CircuitDraft {
   /** projeto de origem; vazio quando o circuito nunca foi salvo */
   projectId: string;
   savedAt: string;
+  pressureReview: string[];
   circuit: Circuit;
 }
 
-export function saveDraft(draft: Omit<CircuitDraft, "savedAt">): void {
+export function saveDraft(draft: Omit<CircuitDraft, "savedAt" | "pressureReview">): void {
   if (!isBrowser()) return;
-  write(DRAFT_KEY, JSON.stringify({ ...draft, savedAt: new Date().toISOString() }));
+  write(
+    DRAFT_KEY,
+    JSON.stringify({ version: STORAGE_VERSION, ...draft, savedAt: new Date().toISOString() }),
+  );
 }
 
 export function loadDraft(): CircuitDraft | null {
@@ -337,7 +367,15 @@ export function loadDraft(): CircuitDraft | null {
     if (!parsed.success) return null;
     // o projeto de origem pode ter sido excluído em outra aba
     const projectId = getProject(parsed.data.projectId) ? parsed.data.projectId : "";
-    return { ...parsed.data, projectId, circuit: toCircuit(parsed.data.circuit) };
+    const { version, name, savedAt } = parsed.data;
+    const circuit = toCircuit(parsed.data.circuit);
+    return {
+      name,
+      projectId,
+      savedAt,
+      pressureReview: pressuresToReview(version, parsed.data.circuit),
+      circuit,
+    };
   } catch {
     return null;
   }
@@ -373,7 +411,9 @@ const importSchema = z.object({
  */
 export function importProject(
   text: string,
-): { ok: true; name: string; circuit: Circuit } | { ok: false; error: string } {
+):
+  | { ok: true; name: string; circuit: Circuit; pressureReview: string[] }
+  | { ok: false; error: string } {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -382,15 +422,23 @@ export function importProject(
   }
   const wrapped = importSchema.safeParse(data);
   if (wrapped.success) {
+    const circuit = sanitizeCircuit(toCircuit(wrapped.data.circuit));
     return {
       ok: true,
       name: normalizeProjectName(wrapped.data.name ?? "") || "Circuito importado",
-      circuit: sanitizeCircuit(toCircuit(wrapped.data.circuit)),
+      circuit,
+      pressureReview: pressuresToReview(wrapped.data.version, wrapped.data.circuit),
     };
   }
   const bare = circuitSchema.safeParse(data);
   if (bare.success) {
-    return { ok: true, name: "Circuito importado", circuit: sanitizeCircuit(toCircuit(bare.data)) };
+    const circuit = sanitizeCircuit(toCircuit(bare.data));
+    return {
+      ok: true,
+      name: "Circuito importado",
+      circuit,
+      pressureReview: pressuresToReview(undefined, bare.data),
+    };
   }
   return { ok: false, error: "O arquivo não contém um circuito reconhecível." };
 }

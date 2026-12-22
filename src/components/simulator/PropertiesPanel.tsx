@@ -1,6 +1,17 @@
 import { CATALOG, hasPneumaticPilot } from "@/lib/pneumatics/catalog";
+import {
+  MAX_PRESSURE,
+  MIN_PRESSURE,
+  PRESSURE_UNITS,
+  fromMPa,
+  pressureStep,
+  toMPa,
+  type PressureUnit,
+} from "@/lib/pneumatics/pressure";
+import { setPressureUnit, usePressureUnit } from "@/lib/pneumatics/usePressureUnit";
 import { ACTUATIONS, ACTUATION_GROUPS } from "@/lib/pneumatics/types";
 import type { Circuit, PlacedComponent, RuntimeState } from "@/lib/pneumatics/types";
+import { useState } from "react";
 import { FlipHorizontal, FlipVertical, RotateCw, Trash2 } from "lucide-react";
 
 interface PropertiesPanelProps {
@@ -19,6 +30,39 @@ const fieldClass =
 const labelClass =
   "mb-1 block font-mono text-[10px] uppercase tracking-widest text-muted-foreground";
 
+interface PressureInputProps {
+  /** em MPa, como no circuito */
+  value: number;
+  unit: PressureUnit;
+  min: number;
+  onChange: (value: number) => void;
+}
+
+/**
+ * Enquanto a pessoa digita, o campo mostra o texto dela: assim dá para apagar
+ * tudo e escrever outro número sem que o zero volte no meio.
+ */
+function PressureInput({ value, unit, min, onChange }: PressureInputProps) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      id="pressure"
+      type="number"
+      min={fromMPa(min, unit)}
+      max={fromMPa(MAX_PRESSURE, unit)}
+      step={pressureStep(unit)}
+      className={fieldClass}
+      value={typed ?? fromMPa(value, unit)}
+      onChange={(event) => {
+        const text = event.target.value;
+        setTyped(text);
+        if (text !== "") onChange(toMPa(Number(text), unit, min));
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  );
+}
+
 export function PropertiesPanel({
   circuit,
   selected,
@@ -28,6 +72,7 @@ export function PropertiesPanel({
   onDeleteTube,
   editable,
 }: PropertiesPanelProps) {
+  const pressureUnit = usePressureUnit();
   if (!selected) {
     return (
       <div className="p-4 text-sm text-muted-foreground">
@@ -48,6 +93,7 @@ export function PropertiesPanel({
   }
 
   const def = CATALOG[selected.type];
+  const minPressure = selected.type === "source" ? MIN_PRESSURE : 0;
   const cylinders = circuit.components.filter(
     (c) => c.type === "cylinderSingle" || c.type === "cylinderDouble",
   );
@@ -135,18 +181,30 @@ export function PropertiesPanel({
         <div className="space-y-3">
           <div>
             <label className={labelClass} htmlFor="pressure">
-              Pressão de operação (MPa)
+              Pressão de operação
             </label>
-            <input
-              id="pressure"
-              type="number"
-              min={selected.type === "source" ? -0.1 : 0}
-              max={2}
-              step={0.1}
-              className={fieldClass}
-              value={selected.pressure ?? (selected.type === "source" ? 0.6 : 0.4)}
-              onChange={(event) => onChange({ pressure: Number(event.target.value) })}
-            />
+            <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+              <PressureInput
+                key={`${selected.id}-${pressureUnit}`}
+                value={selected.pressure ?? (selected.type === "source" ? 0.6 : 0.4)}
+                unit={pressureUnit}
+                min={minPressure}
+                onChange={(pressure) => onChange({ pressure })}
+              />
+              <select
+                aria-label="Unidade de pressão"
+                className={fieldClass}
+                value={pressureUnit}
+                onChange={(event) => setPressureUnit(event.target.value as PressureUnit)}
+              >
+                {PRESSURE_UNITS.map((unit) => (
+                  <option key={unit}>{unit}</option>
+                ))}
+              </select>
+            </div>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+              A unidade vale para toda a bancada. Trocar a unidade não altera a pressão.
+            </p>
           </div>
           <div>
             <label className={labelClass} htmlFor="maxFlow">
