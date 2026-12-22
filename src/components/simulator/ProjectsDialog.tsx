@@ -30,6 +30,7 @@ import {
   renameProject,
   type ProjectSummary,
 } from "@/lib/pneumatics/storage";
+import { pressureReviewMessage } from "@/lib/pneumatics/pressure";
 import type { Circuit } from "@/lib/pneumatics/types";
 
 interface ProjectsDialogProps {
@@ -89,7 +90,12 @@ export function ProjectsDialog({
       refresh();
       return;
     }
-    onLoad(project.circuit, project.name, project.id);
+    onLoad(
+      project.circuit,
+      project.name,
+      project.id,
+      project.pressureReview?.length ? pressureReviewMessage(project.pressureReview) : undefined,
+    );
     onOpenChange(false);
   };
 
@@ -137,7 +143,10 @@ export function ProjectsDialog({
       onMessage(result.error);
       return;
     }
-    onLoad(result.circuit, result.name, "", `Circuito "${result.name}" importado.`);
+    const review = result.pressureReview.length
+      ? ` ${pressureReviewMessage(result.pressureReview)}`
+      : "";
+    onLoad(result.circuit, result.name, "", `Circuito "${result.name}" importado.${review}`);
     onOpenChange(false);
   };
 

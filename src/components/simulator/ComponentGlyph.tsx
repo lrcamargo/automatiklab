@@ -1,3 +1,5 @@
+import { formatPressure } from "@/lib/pneumatics/pressure";
+import { usePressureUnit } from "@/lib/pneumatics/usePressureUnit";
 import { CATALOG, portsForComponent } from "@/lib/pneumatics/catalog";
 import type { ActuationType, PlacedComponent } from "@/lib/pneumatics/types";
 
@@ -371,6 +373,7 @@ export function ComponentGlyph({
   count = 0,
   technical = false,
 }: GlyphProps) {
+  const pressureUnit = usePressureUnit();
   const def = CATALOG[comp.type];
   const live = (port: string) => pressurizedPorts.has(`${comp.id}:${port}`);
   const activeBox = (active: boolean) =>
@@ -416,7 +419,7 @@ export function ComponentGlyph({
             strokeWidth={2}
           />
           <text x={8} y={76} className="fill-air font-mono text-[10px] font-semibold">
-            {(comp.pressure ?? 0.6).toFixed(1)} MPa
+            {formatPressure(comp.pressure ?? 0.6, pressureUnit)}
           </text>
         </svg>
       );

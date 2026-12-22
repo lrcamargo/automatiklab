@@ -32,6 +32,7 @@ const DONE = [
   "Acionamentos por botão, alavanca, pedal, mola, piloto, servo-piloto e solenoides",
   "Bancada inicial limpa, menu de exemplos, impressão com enquadramento automático e projetos salvos no navegador",
   "Aviso de alterações não salvas, recuperação do circuito e confirmação ao excluir projetos",
+  "Unidade de pressão à escolha (MPa, bar, kPa ou psi) e conversão de projetos antigos",
   "Versionamento SemVer beta, entrega incremental e Biblioteca com miniaturas expansíveis em modal",
 ];
 

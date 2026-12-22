@@ -43,6 +43,7 @@ import {
   saveProject,
   type CircuitDraft,
 } from "@/lib/pneumatics/storage";
+import { pressureReviewMessage } from "@/lib/pneumatics/pressure";
 import { useSimulation } from "@/lib/pneumatics/useSimulation";
 import { strokeDirection } from "@/lib/pneumatics/engine";
 import type { Circuit, ComponentType, PlacedComponent } from "@/lib/pneumatics/types";
@@ -413,7 +414,7 @@ function SimulatorPage() {
   const loadProject = (loaded: Circuit, name: string, id: string, message?: string) =>
     requestReplace(() => {
       replaceCircuit(loaded, name, id);
-      if (message) showMessage(message);
+      if (message) showMessage(message, 8000);
     });
 
   const recoverDraft = (draft: CircuitDraft) => {
@@ -422,6 +423,9 @@ function SimulatorPage() {
     setSavedCircuit(null);
     setRecoverable(null);
     setDraftReady(true);
+    if (draft.pressureReview.length) {
+      showMessage(pressureReviewMessage(draft.pressureReview), 8000);
+    }
   };
 
   const discardDraft = () => {
