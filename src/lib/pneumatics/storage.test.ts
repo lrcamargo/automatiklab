@@ -1,11 +1,17 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  MAX_PROJECT_NAME,
+  StorageWriteError,
+  clearDraft,
+  countUnreadableProjects,
   deleteProject,
   exportProject,
   getProject,
   importProject,
   listProjects,
+  loadDraft,
   renameProject,
+  saveDraft,
   saveProject,
 } from "./storage";
 import type { Circuit } from "./types";
@@ -161,5 +167,83 @@ describe("persistência local", () => {
   it("recusa um arquivo que não é circuito", () => {
     expect(importProject("não é json").ok).toBe(false);
     expect(importProject(JSON.stringify({ foo: 1 })).ok).toBe(false);
+  });
+});
+
+describe("proteção dos projetos salvos", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const longName = "x".repeat(MAX_PROJECT_NAME + 20);
+
+  it("limita o nome ao salvar, renomear e importar", () => {
+    const saved = saveProject(longName, circuit());
+    expect(saved.name).toHaveLength(MAX_PROJECT_NAME);
+    expect(getProject(saved.id)?.name).toBe(saved.name);
+
+    renameProject(saved.id, `${longName}y`);
+    expect(listProjects()).toHaveLength(1);
+
+    const imported = importProject(JSON.stringify({ name: longName, circuit: circuit() }));
+    expect(imported.ok && imported.name).toHaveLength(MAX_PROJECT_NAME);
+  });
+
+  it("traz de volta projetos gravados com nome acima do limite", () => {
+    const project = { ...saveProject("Antigo", circuit()), name: longName };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, projects: [project] }));
+    expect(listProjects().map((item) => item.id)).toEqual([project.id]);
+  });
+
+  it("não apaga da gravação um projeto que não conseguiu ler", () => {
+    const unknown = { id: "futuro", name: "De outra versão", circuit: { components: "?" } };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, projects: [unknown] }));
+    expect(countUnreadableProjects()).toBe(1);
+
+    const saved = saveProject("Novo", circuit());
+    renameProject(saved.id, "Renomeado");
+    deleteProject(saved.id);
+
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    expect(raw.projects).toEqual([unknown]);
+  });
+
+  it("guarda uma cópia quando a lista inteira está corrompida", () => {
+    localStorage.setItem(STORAGE_KEY, "{ quebrado");
+    saveProject("Novo", circuit());
+    expect(localStorage.getItem("automatiklab.projects.backup")).toBe("{ quebrado");
+    expect(listProjects()).toHaveLength(1);
+  });
+
+  it("avisa quando o navegador recusa a gravação e mantém o que existia", () => {
+    const saved = saveProject("Existente", circuit());
+    vi.spyOn(storage, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    expect(() => saveProject("Outro", circuit())).toThrow(StorageWriteError);
+    expect(listProjects().map((item) => item.id)).toEqual([saved.id]);
+  });
+
+  it("guarda e recupera o rascunho sem misturá-lo aos projetos", () => {
+    const saved = saveProject("Base", circuit());
+    saveDraft({ name: "Base", projectId: saved.id, circuit: { ...circuit(), tubes: [] } });
+
+    expect(loadDraft()).toMatchObject({ name: "Base", projectId: saved.id });
+    expect(loadDraft()?.circuit.tubes).toEqual([]);
+    expect(getProject(saved.id)?.circuit.tubes).toHaveLength(1);
+
+    deleteProject(saved.id);
+    expect(loadDraft()?.projectId).toBe("");
+
+    clearDraft();
+    expect(loadDraft()).toBeNull();
+  });
+
+  it("ignora um rascunho corrompido", () => {
+    localStorage.setItem("automatiklab.draft.v1", "{ quebrado");
+    expect(loadDraft()).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Pause,
   Play,
@@ -16,6 +16,7 @@ import { Palette } from "@/components/simulator/Palette";
 import { PropertiesPanel } from "@/components/simulator/PropertiesPanel";
 import { TechnicalDiagram } from "@/components/simulator/TechnicalDiagram";
 import { ProjectsDialog } from "@/components/simulator/ProjectsDialog";
+import { RecoverDraftDialog, UnsavedChangesDialog } from "@/components/simulator/ProjectGuards";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -33,7 +34,15 @@ import {
   validateConnection,
 } from "@/lib/pneumatics/circuit";
 import { basicCircuit, springReturnCircuit } from "@/lib/pneumatics/presets";
-import { saveProject } from "@/lib/pneumatics/storage";
+import {
+  DEFAULT_PROJECT_NAME,
+  clearDraft,
+  loadDraft,
+  normalizeProjectName,
+  saveDraft,
+  saveProject,
+  type CircuitDraft,
+} from "@/lib/pneumatics/storage";
 import { useSimulation } from "@/lib/pneumatics/useSimulation";
 import { strokeDirection } from "@/lib/pneumatics/engine";
 import type { Circuit, ComponentType, PlacedComponent } from "@/lib/pneumatics/types";
@@ -60,10 +69,14 @@ export const Route = createFileRoute("/simulador")({
   component: SimulatorPage,
 });
 
+const emptyCircuit = (): Circuit => ({ components: [], tubes: [] });
+
 let counter = 0;
 const nextId = (type: string) => `${type}-${Date.now().toString(36)}-${counter++}`;
 function SimulatorPage() {
-  const [circuit, setCircuit] = useState<Circuit>({ components: [], tubes: [] });
+  const [circuit, setCircuit] = useState<Circuit>(emptyCircuit);
+  /** último circuito salvo ou carregado; diferente do atual = há alterações */
+  const [savedCircuit, setSavedCircuit] = useState<Circuit | null>(circuit);
   const [running, setRunning] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedTubeId, setSelectedTubeId] = useState<string | null>(null);
@@ -72,8 +85,16 @@ function SimulatorPage() {
   );
   const [blockedId, setBlockedId] = useState<string | null>(null);
   /** projeto aberto: nome exibido e id gravado (vazio enquanto nunca foi salvo) */
-  const [projectName, setProjectName] = useState("Circuito sem título");
+  const [projectName, setProjectName] = useState(DEFAULT_PROJECT_NAME);
   const [projectId, setProjectId] = useState("");
+  // bancada vazia sem projeto aberto não tem nada a perder
+  const dirty = circuit !== savedCircuit && (circuit.components.length > 0 || projectId !== "");
+  /** troca de circuito à espera da decisão sobre as alterações não salvas */
+  const [pendingReplace, setPendingReplace] = useState<(() => void) | null>(null);
+  const [recoverable, setRecoverable] = useState<CircuitDraft | null>(null);
+  /** o rascunho só é gravado depois de decidido o destino do anterior */
+  const [draftReady, setDraftReady] = useState(false);
+  const draftWarned = useRef(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [examplesOpen, setExamplesOpen] = useState(false);
   const [canvasFocusToken, setCanvasFocusToken] = useState(0);
@@ -93,11 +114,46 @@ function SimulatorPage() {
     blockedTimer.current = setTimeout(() => setBlockedId(null), 900);
   };
 
-  const showMessage = (message: string) => {
+  const showMessage = (message: string, duration = 2600) => {
     setConnectionMessage(message);
     if (messageTimer.current) clearTimeout(messageTimer.current);
-    messageTimer.current = setTimeout(() => setConnectionMessage(null), 2600);
+    messageTimer.current = setTimeout(() => setConnectionMessage(null), duration);
   };
+
+  const showFailure = (error: unknown) =>
+    showMessage(error instanceof Error ? error.message : "Não foi possível gravar.", 8000);
+
+  useEffect(() => {
+    const draft = loadDraft();
+    if (draft) setRecoverable(draft);
+    else setDraftReady(true);
+  }, []);
+
+  /** Guarda o circuito em edição para o caso de a página fechar sem salvar. */
+  useEffect(() => {
+    if (!draftReady) return;
+    if (!dirty) {
+      clearDraft();
+      return;
+    }
+    const store = () => {
+      try {
+        saveDraft({ name: projectName, projectId, circuit });
+      } catch (error) {
+        if (draftWarned.current) return;
+        draftWarned.current = true;
+        showFailure(error);
+      }
+    };
+    const timer = setTimeout(store, 400);
+    window.addEventListener("pagehide", store);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pagehide", store);
+    };
+    // showFailure só usa refs e setters estáveis; incluí-lo regravaria a cada quadro.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftReady, dirty, circuit, projectName, projectId]);
 
   const toggleSimulation = () => {
     if (running) {
@@ -329,8 +385,14 @@ function SimulatorPage() {
       tubes: previous.tubes.map((tube) => (tube.id === id ? { ...tube, midY, midX } : tube)),
     }));
 
-  const loadPreset = (preset: Circuit) => {
-    setCircuit(preset);
+  /** Troca o circuito da bancada, sempre parada e com a identidade informada. */
+  const replaceCircuit = (next: Circuit, name = DEFAULT_PROJECT_NAME, id = "") => {
+    setRunning(false);
+    setCircuit(next);
+    setSavedCircuit(next);
+    setProjectName(name);
+    setProjectId(id);
+    setInvalidPorts(new Set());
     setCanvasFocusToken((value) => value + 1);
     setSelectedId(null);
     setSelectedTubeId(null);
@@ -338,27 +400,61 @@ function SimulatorPage() {
     reset();
   };
 
+  /** Executa a troca na hora ou, com alterações não salvas, pergunta antes. */
+  const requestReplace = (replace: () => void) => {
+    if (dirty) setPendingReplace(() => replace);
+    else replace();
+  };
+
+  /** Exemplos e bancada vazia começam um circuito novo, sem projeto vinculado. */
+  const loadPreset = (preset: Circuit) => requestReplace(() => replaceCircuit(preset));
+
   /** Carrega um circuito salvo ou importado, assumindo sua identidade. */
-  const loadProject = (loaded: Circuit, name: string, id: string) => {
-    setRunning(false);
-    loadPreset(loaded);
-    setProjectName(name);
-    setProjectId(id);
+  const loadProject = (loaded: Circuit, name: string, id: string, message?: string) =>
+    requestReplace(() => {
+      replaceCircuit(loaded, name, id);
+      if (message) showMessage(message);
+    });
+
+  const recoverDraft = (draft: CircuitDraft) => {
+    replaceCircuit(draft.circuit, draft.name, draft.projectId);
+    // continua marcado como não salvo
+    setSavedCircuit(null);
+    setRecoverable(null);
+    setDraftReady(true);
+  };
+
+  const discardDraft = () => {
+    clearDraft();
+    setRecoverable(null);
+    setDraftReady(true);
   };
 
   /**
    * Grava o circuito atual. Na primeira vez pede o nome; depois sobrescreve o
    * mesmo projeto, e "Salvar como" fica por conta de renomear na biblioteca.
+   * Devolve se o circuito foi realmente gravado.
    */
-  const handleSave = () => {
+  const saveCurrent = (): boolean => {
     const name = projectId
       ? projectName
-      : (window.prompt("Nome do projeto:", projectName) ?? "").trim();
-    if (!name) return;
-    const saved = saveProject(name, sanitizeCircuit(circuit), projectId || undefined);
-    setProjectId(saved.id);
-    setProjectName(saved.name);
-    showMessage(`Projeto "${saved.name}" salvo neste navegador.`);
+      : normalizeProjectName(window.prompt("Nome do projeto:", projectName) ?? "");
+    if (!name) return false;
+    try {
+      const saved = saveProject(name, circuit, projectId || undefined);
+      setProjectId(saved.id);
+      setProjectName(saved.name);
+      setSavedCircuit(circuit);
+      showMessage(`Projeto "${saved.name}" salvo neste navegador.`);
+      return true;
+    } catch (error) {
+      showFailure(error);
+      return false;
+    }
+  };
+
+  const handleSave = () => {
+    if (!saveCurrent()) return;
     // Abre imediatamente a biblioteca: permite trocar de projeto ou exportar
     // o circuito recém-salvo sem procurar outro comando.
     setProjectsOpen(true);
@@ -437,7 +533,7 @@ function SimulatorPage() {
         </DropdownMenu>
         <Button
           type="button"
-          onClick={() => loadPreset({ components: [], tubes: [] })}
+          onClick={() => loadPreset(emptyCircuit())}
           variant="outline"
           size="sm"
         >
@@ -577,8 +673,32 @@ function SimulatorPage() {
         circuit={circuit}
         currentName={projectName}
         onLoad={loadProject}
+        onRenamed={(id, name) => {
+          if (id === projectId) setProjectName(name);
+        }}
+        onDeleted={(id) => {
+          if (id !== projectId) return;
+          // o circuito continua na bancada, agora sem projeto gravado
+          setProjectId("");
+          setSavedCircuit(null);
+        }}
         onMessage={showMessage}
       />
+
+      <UnsavedChangesDialog
+        open={pendingReplace !== null}
+        onCancel={() => setPendingReplace(null)}
+        onDiscard={() => {
+          pendingReplace?.();
+          setPendingReplace(null);
+        }}
+        onSave={() => {
+          // sem gravar, a troca é cancelada e o circuito permanece na bancada
+          if (saveCurrent()) pendingReplace?.();
+          setPendingReplace(null);
+        }}
+      />
+      <RecoverDraftDialog draft={recoverable} onRecover={recoverDraft} onDiscard={discardDraft} />
     </div>
   );
 }
