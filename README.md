@@ -34,6 +34,8 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
 - Os cartões da Biblioteca mostram miniaturas dos símbolos já validados; ao clicar, abrem um
   modal com desenho ampliado e grupos de informação sobre função, aplicação industrial e conexões.
   Itens ainda não aprovados permanecem identificados como revisão visual.
+- Fim de curso: a válvula 3/2 com rolete pode ser ligada a um cilindro e comutar sozinha no avanço ou
+  no recuo, o que permite ciclos automáticos.
 - Acionamentos configuráveis nas válvulas 3/2 e 5/2: botão, alavanca, pedal, rolete, mola, piloto
   e servo-piloto. Solenoides estão disponíveis só como desenho.
 - Pilotagem pneumática pelas portas 12 e 14, com memória nas válvulas 5/2 de duplo piloto.
@@ -56,7 +58,7 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
   ([#28](https://github.com/lrcamargo/automatiklab/issues/28)).
 - A retenção ainda deixa o ar passar nos dois sentidos ([#31](https://github.com/lrcamargo/automatiklab/issues/31)).
 - O botão com trava se comporta como momentâneo ([#32](https://github.com/lrcamargo/automatiklab/issues/32)).
-- O fim de curso não está na paleta, então ainda não há ciclos automáticos ([#41](https://github.com/lrcamargo/automatiklab/issues/41)).
+- O rolete escamoteável ainda responde só ao clique, e falta um exemplo pronto de ciclo automático ([#41](https://github.com/lrcamargo/automatiklab/issues/41), [#42](https://github.com/lrcamargo/automatiklab/issues/42)).
 - Vazão, volume e obstrução são gravados no projeto, mas ainda não afetam a simulação
   ([#59](https://github.com/lrcamargo/automatiklab/issues/59)).
 - A montagem exige tela de computador ([#46](https://github.com/lrcamargo/automatiklab/issues/46)).

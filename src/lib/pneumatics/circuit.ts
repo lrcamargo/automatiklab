@@ -95,11 +95,35 @@ export function validateConnection(
 /** Remove um componente e, junto, toda mangueira ligada a ele. */
 export function removeComponent(circuit: Circuit, componentId: string): Circuit {
   return {
-    components: circuit.components.filter((component) => component.id !== componentId),
+    components: circuit.components
+      .filter((component) => component.id !== componentId)
+      .map((component) =>
+        component.targetId === componentId ? { ...component, targetId: null } : component,
+      ),
     tubes: circuit.tubes.filter(
       (tube) => tube.from.componentId !== componentId && tube.to.componentId !== componentId,
     ),
   };
+}
+
+/**
+ * Fim de curso: válvula 3/2 acionada por rolete e associada a um cilindro.
+ * O componente `sensor` saiu da paleta, mas continua valendo em projetos antigos.
+ */
+export function isLimitSwitch(component: PlacedComponent): boolean {
+  return (
+    component.type === "sensor" ||
+    (component.type === "valve32" && component.actuation === "rolete")
+  );
+}
+
+/** Cilindro que aciona o fim de curso, ou `null` se não houver associação. */
+export function limitSwitchTarget(
+  circuit: Circuit,
+  component: PlacedComponent,
+): PlacedComponent | null {
+  if (!isLimitSwitch(component) || !component.targetId) return null;
+  return circuit.components.find((item) => item.id === component.targetId) ?? null;
 }
 
 /** Remove uma única mangueira, preservando os componentes. */

@@ -32,6 +32,7 @@ const DONE = [
   "Acionamentos por botão, alavanca, pedal, mola, piloto, servo-piloto e solenoides",
   "Bancada inicial limpa, menu de exemplos, impressão com enquadramento automático e projetos salvos no navegador",
   "Aviso de alterações não salvas, recuperação do circuito e confirmação ao excluir projetos",
+  "Fim de curso: válvula 3/2 com rolete ligada a um cilindro",
   "Unidade de pressão à escolha (MPa, bar, kPa ou psi) e conversão de projetos antigos",
   "Versionamento SemVer beta, entrega incremental e Biblioteca com miniaturas expansíveis em modal",
 ];
@@ -44,7 +45,7 @@ const PREPARED = [
 
 const NEXT = [
   "Correções de comportamento: válvulas 4/2 e 5/3, retenção, botão com trava e motores",
-  "Fim de curso na paleta e circuitos com ciclo automático",
+  "Exemplo de ciclo automático e sequência com dois cilindros",
   "Variantes do acionamento por rolete (fixo, articulado/escamoteável e respectivos sentidos)",
   "Concluir a revisão visual dos símbolos restantes contra as referências",
   "Junções em T visíveis nas linhas e operação em telas pequenas",
