@@ -37,14 +37,18 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
 - Os cartões da Biblioteca mostram miniaturas dos símbolos; ao clicar, abrem um
   modal com desenho ampliado e grupos de informação sobre função, aplicação industrial e conexões.
   Itens ainda não aprovados aparecem com o aviso “Símbolo em conferência”.
-- Fim de curso: item próprio no menu, que insere a válvula 3/2 com rolete. Ela pode ser ligada a um cilindro e comutar sozinha no avanço ou
-  no recuo, o que permite ciclos automáticos.
+- Fim de curso: no painel do cilindro, a pessoa escolhe os sensores e o ponto do curso de cada um. Ao
+  chegar ao ponto, o cilindro comuta a válvula 3/2 com rolete sozinho. As marcas aparecem no desenho do cilindro.
 - Acionamentos configuráveis nas válvulas 3/2, 4/2, 5/2 e 5/3: botão, alavanca, pedal, rolete, mola, piloto
   e servo-piloto. Solenoides estão disponíveis só como desenho.
 - Pilotagem pneumática pelas portas 12 e 14, com memória nas válvulas de duplo piloto. O 12 liga 1 a 2
   e o 14 liga 1 a 4; nas válvulas com porta 4, o 14 fica à esquerda, como no material do SENAI.
 - Propagação topológica de alimentação e escape, movimento dos cilindros, detecção de conflito
   e validação das portas obrigatórias antes de iniciar a simulação.
+- Simulação em três estados: na montagem as linhas ficam sem pressão, a pausa congela o circuito e
+  editar volta à montagem.
+- O cilindro só se move quando a câmara oposta descarrega, a retenção bloqueia o retorno do ar e a
+  válvula de partida, aberta ou fechada com um clique, descarrega o comando quando fecha.
 - Pressão em MPa, bar, kPa ou psi, à escolha no painel de propriedades. O arquivo guarda sempre MPa,
   e projetos antigos em bar são convertidos ao abrir.
 - Impressão/PDF somente do circuito, com enquadramento automático e sem cabeçalhos da interface ou do editor.
@@ -52,14 +56,12 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
   exportar/importar em `.json`.
 - Proteção do trabalho: aviso antes de trocar um circuito com alterações, recuperação do circuito
   não salvo e confirmação ao excluir um projeto.
-- Bancada inicia limpa; o menu **Exemplos** traz simples ação, dupla ação
-  e um ciclo automático com fins de curso. Ao carregar, o circuito é enquadrado na área visível.
+- Bancada inicia limpa; o menu **Exemplos** traz simples ação, dupla ação,
+  um ciclo automático com fins de curso e uma sequência com dois cilindros. Ao carregar, o circuito é enquadrado na área visível.
 - Circuitos de exemplo e testes automatizados do núcleo pneumático.
 
 ## Limitações conhecidas
 
-- A retenção ainda deixa o ar passar nos dois sentidos ([#31](https://github.com/lrcamargo/automatiklab/issues/31)).
-- O botão momentâneo solta sozinho depois de 0,7 s, em vez de acompanhar o clique ([#32](https://github.com/lrcamargo/automatiklab/issues/32)).
 - O rolete escamoteável ainda responde só ao clique ([#42](https://github.com/lrcamargo/automatiklab/issues/42)).
 - Vazão, volume e obstrução são gravados no projeto, mas ainda não afetam a simulação
   ([#59](https://github.com/lrcamargo/automatiklab/issues/59)).

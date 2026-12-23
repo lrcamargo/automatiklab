@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { removeComponent } from "./circuit";
+import { cylinderSensors, removeComponent } from "./circuit";
 import { solveCircuit, stepStrokes } from "./engine";
-import { basicCircuit } from "./presets";
+import { basicCircuit, twoCylinderCircuit } from "./presets";
 import type { Circuit, PlacedComponent, RuntimeState } from "./types";
 
 const runtime = (patch: Partial<RuntimeState> = {}): RuntimeState => ({
@@ -76,5 +76,55 @@ describe("fim de curso", () => {
       if (end !== null && ends.at(-1) !== end) ends.push(end);
     }
     expect(ends.length).toBeGreaterThan(5);
+  });
+
+  it("dispara em um ponto escolhido no meio do curso", () => {
+    const patch = { targetId: "cil1", sensorPosition: 0.6 };
+    expect(actuated(patch, 0.6)).toBe(true);
+    expect(actuated(patch, 0.3)).toBe(false);
+    expect(actuated(patch, 1)).toBe(false);
+  });
+
+  it("não perde a passagem da haste nem na maior velocidade", () => {
+    // 2 cursos por segundo no quadro mais longo da simulação, 0,05 s
+    for (let start = 0; start < 0.1; start += 0.01) {
+      const hits = Array.from({ length: 11 }, (_, i) => start + i * 0.1).filter((stroke) =>
+        actuated({ targetId: "cil1", sensorPosition: 0.55 }, stroke),
+      );
+      expect(hits.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("lista os sensores do cilindro do recuado para o avançado", () => {
+    const circuit = withComponent("s2", { actuation: "rolete", targetId: "cil1" });
+    circuit.components.push({
+      ...circuit.components.find((item) => item.id === "s2")!,
+      id: "s9",
+      sensorPosition: 0.2,
+    });
+    expect(cylinderSensors(circuit, "cil1").map((item) => item.id)).toEqual(["s9", "s2"]);
+  });
+
+  it("sequencia dois cilindros a partir de um toque no botão", () => {
+    const circuit = twoCylinderCircuit();
+    let state = runtime();
+    const events: string[] = [];
+    for (let i = 0; i < 400; i += 1) {
+      state = { ...state, signals: { s1: i < 8 } };
+      const solved = solveCircuit(circuit, state);
+      expect(solved.conflicts.size).toBe(0);
+      state = {
+        ...state,
+        valvePositions: solved.actuated,
+        strokes: stepStrokes(circuit, state, solved, 0.02),
+      };
+      for (const id of ["cil1", "cil2"]) {
+        const stroke = state.strokes[id] ?? 0;
+        const moved = events.filter((event) => event.startsWith(id)).at(-1) ?? `${id}-`;
+        const event = stroke === 1 ? `${id}+` : stroke === 0 ? `${id}-` : moved;
+        if (event !== moved) events.push(event);
+      }
+    }
+    expect(events).toEqual(["cil1+", "cil2+", "cil1-", "cil2-"]);
   });
 });

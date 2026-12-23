@@ -6,7 +6,12 @@ import {
   isDirectionalValve,
   portsForComponent,
 } from "@/lib/pneumatics/catalog";
-import { portName, type ConnectionPoint } from "@/lib/pneumatics/circuit";
+import {
+  cylinderSensors,
+  portName,
+  sensorReached,
+  type ConnectionPoint,
+} from "@/lib/pneumatics/circuit";
 import { alignToPorts, pilotTubes, tubeRoute, type Point } from "@/lib/pneumatics/routing";
 import {
   rightSide,
@@ -33,6 +38,8 @@ interface CanvasProps {
   /** Liga (ou começa) uma mangueira em um ponto de outra. */
   onConnectTube: (tubeId: string, point: Point) => void;
   onActivate: (comp: PlacedComponent) => void;
+  /** Início do toque durante a simulação: segura o botão momentâneo. */
+  onPress: (comp: PlacedComponent) => void;
   onDeleteComponent: (id: string) => void;
   onDeleteTube: (id: string) => void;
   onMoveTube: (id: string, midY: number, midX: number) => void;
@@ -73,6 +80,7 @@ export function Canvas(props: CanvasProps) {
     onPortClick,
     onConnectTube,
     onActivate,
+    onPress,
     onDeleteComponent,
     onDeleteTube,
     onMoveTube,
@@ -606,11 +614,8 @@ export function Canvas(props: CanvasProps) {
             const transformedSize = componentSize(comp);
             const isSignal = isDirectionalValve(comp.type);
             const sensorOn =
-              comp.type === "sensor"
-                ? comp.trigger === "retracted"
-                  ? (runtime.strokes[comp.targetId ?? ""] ?? 0) <= 0.02
-                  : (runtime.strokes[comp.targetId ?? ""] ?? 0) >= 0.98
-                : false;
+              comp.type === "sensor" &&
+              sensorReached(comp, runtime.strokes[comp.targetId ?? ""] ?? 0);
             return (
               <div
                 key={comp.id}
@@ -645,7 +650,10 @@ export function Canvas(props: CanvasProps) {
                 )}
 
                 <div
-                  onPointerDown={(event) => startDrag(event, comp)}
+                  onPointerDown={(event) => {
+                    startDrag(event, comp);
+                    if (event.button === 0) onPress(comp);
+                  }}
                   onClick={() => handleGlyphClick(comp)}
                   className={cn(
                     "size-full",
@@ -675,6 +683,7 @@ export function Canvas(props: CanvasProps) {
                       <ComponentGlyph
                         comp={comp}
                         stroke={runtime.strokes[comp.id] ?? 0}
+                        sensors={cylinderSensors(circuit, comp.id)}
                         actuated={!!solved.actuated[comp.id]}
                         actuatedRight={!!solved.actuated[rightSide(comp.id)]}
                         signal={isSignal ? !!runtime.signals[comp.id] : sensorOn}

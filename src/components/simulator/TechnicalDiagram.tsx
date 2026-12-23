@@ -1,4 +1,5 @@
 import { componentSize, componentTransform } from "@/lib/pneumatics/catalog";
+import { cylinderSensors, sensorReached } from "@/lib/pneumatics/circuit";
 import { pilotTubes, tubeRoute } from "@/lib/pneumatics/routing";
 import {
   rightSide,
@@ -118,11 +119,8 @@ export function TechnicalDiagram({ circuit, runtime, solved }: TechnicalDiagramP
 
           {circuit.components.map((comp) => {
             const sensorOn =
-              comp.type === "sensor"
-                ? comp.trigger === "retracted"
-                  ? (runtime.strokes[comp.targetId ?? ""] ?? 0) <= 0.02
-                  : (runtime.strokes[comp.targetId ?? ""] ?? 0) >= 0.98
-                : false;
+              comp.type === "sensor" &&
+              sensorReached(comp, runtime.strokes[comp.targetId ?? ""] ?? 0);
             return (
               <div
                 key={comp.id}
@@ -140,6 +138,7 @@ export function TechnicalDiagram({ circuit, runtime, solved }: TechnicalDiagramP
                     <ComponentGlyph
                       comp={comp}
                       stroke={runtime.strokes[comp.id] ?? 0}
+                      sensors={cylinderSensors(circuit, comp.id)}
                       actuated={!!solved.actuated[comp.id]}
                       actuatedRight={!!solved.actuated[rightSide(comp.id)]}
                       signal={comp.type === "sensor" ? sensorOn : !!runtime.signals[comp.id]}

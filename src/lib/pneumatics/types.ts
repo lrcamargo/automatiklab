@@ -86,6 +86,8 @@ export interface PlacedComponent {
   /** fim de curso: cilindro observado e posição de disparo */
   targetId?: string | null | undefined;
   trigger?: "extended" | "retracted" | undefined;
+  /** fim de curso: ponto do curso em que o cilindro o aciona, de 0 a 1 */
+  sensorPosition?: number | undefined;
   /** alimentação/regulador: pressão de operação em MPa */
   pressure?: number | undefined;
   /** alimentação e condicionamento: vazão máxima/nominal em l/min */

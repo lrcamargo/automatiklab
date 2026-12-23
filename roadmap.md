@@ -50,14 +50,17 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
 - [x] Redesenhar pelo material do SENAI: retenção, controle de fluxo unidirecional, escape rápido,
       temporizadora, motores, compressores, unidades de preparação e acionamentos.
 - [x] Incluir o exemplo de ciclo automático com fins de curso.
+- [x] Separar montagem, simulação e pausa, sem pressão durante a montagem.
+- [x] Corrigir retenção, botão momentâneo, motores, escape bloqueado e válvula de partida.
+- [x] Definir no cilindro os fins de curso que ele aciona e o ponto do curso de cada um (#77).
+- [x] Incluir o exemplo de sequência com dois cilindros (#43).
 - [ ] Aprovação final dos símbolos redesenhados e referência para a válvula de partida (#52).
 - [ ] Melhorar a operação em telas pequenas e dispositivos por toque.
 
 ## Correções antes de novos recursos
 
-- [ ] Etapa 2: posição inicial das válvulas, botões, retenção, motores, escape bloqueado e válvula
-      de partida (#30 a #40).
-- [ ] Etapa 3: rolete escamoteável e sequência com dois cilindros (#42 e #43).
+- [ ] Etapa 2: posição inicial das válvulas, comando duplo e testes por componente (#30, #39 e #40).
+- [ ] Etapa 3: rolete escamoteável (#42).
 - [ ] Etapa 4: ajuste à tela, desfazer, telas menores e acessibilidade (#44 a #53).
 - [ ] Etapa 5: estrutura das aulas e primeira aula guiada (#54 e #55).
 

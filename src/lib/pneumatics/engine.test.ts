@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { solveCircuit, stepStrokes, stepTimers, strokeDirection } from "./engine";
-import { basicCircuit, springReturnCircuit } from "./presets";
+import { solveAtRest, solveCircuit, stepStrokes, stepTimers, strokeDirection } from "./engine";
+import { automaticCycleCircuit, basicCircuit, springReturnCircuit } from "./presets";
 import {
   portKey,
   type Circuit,
+  type ComponentType,
   type PlacedComponent,
   type RuntimeState,
   type SolveResult,
@@ -314,9 +315,9 @@ describe("variantes de atuador", () => {
     ...extra,
   });
 
-  const solvedWith = (pressurized: string[]): SolveResult => ({
+  const solvedWith = (pressurized: string[], vented: string[] = []): SolveResult => ({
     pressurized: new Set(pressurized),
-    vented: new Set(),
+    vented: new Set(vented),
     conflicts: new Set(),
     actuated: {},
   });
@@ -324,26 +325,116 @@ describe("variantes de atuador", () => {
   it("cilindro de simples ação com retorno por mola avança com ar em A", () => {
     const comp = cyl({ springAction: "retornoMola" });
     expect(strokeDirection(comp, solvedWith(["cyl:A"]))).toBe(1);
-    expect(strokeDirection(comp, solvedWith([]))).toBe(-1);
+    expect(strokeDirection(comp, solvedWith([], ["cyl:A"]))).toBe(-1);
   });
 
   it("cilindro com avanço por mola inverte: o ar recua e a mola avança", () => {
     const comp = cyl({ springAction: "avancoMola" });
     expect(strokeDirection(comp, solvedWith(["cyl:A"]))).toBe(-1);
-    expect(strokeDirection(comp, solvedWith([]))).toBe(1);
+    expect(strokeDirection(comp, solvedWith([], ["cyl:A"]))).toBe(1);
   });
 
-  it("motor pneumático gira nos dois sentidos e para sem pressão", () => {
+  it("a mola não vence o ar preso na câmara", () => {
+    expect(strokeDirection(cyl({}), solvedWith([]))).toBe(0);
+  });
+
+  it("cilindro de dupla ação só anda se a câmara oposta descarregar", () => {
+    const comp = cyl({ type: "cylinderDouble" });
+    expect(strokeDirection(comp, solvedWith(["cyl:A"]))).toBe(0);
+    expect(strokeDirection(comp, solvedWith(["cyl:A"], ["cyl:B"]))).toBe(1);
+    expect(strokeDirection(comp, solvedWith(["cyl:B"], ["cyl:A"]))).toBe(-1);
+    expect(strokeDirection(comp, solvedWith(["cyl:A", "cyl:B"]))).toBe(0);
+  });
+
+  it("motor de um sentido gira só com ar na porta 2", () => {
     const motor: PlacedComponent = { id: "m", type: "rotaryMotor", x: 0, y: 0, label: "1A1" };
-    expect(strokeDirection(motor, solvedWith(["m:A"]))).toBe(1);
-    expect(strokeDirection(motor, solvedWith(["m:B"]))).toBe(-1);
-    expect(strokeDirection(motor, solvedWith([]))).toBe(0);
-    expect(strokeDirection(motor, solvedWith(["m:A", "m:B"]))).toBe(0);
+    expect(strokeDirection(motor, solvedWith(["m:A"], ["m:B"]))).toBe(1);
+    expect(strokeDirection(motor, solvedWith(["m:B"], ["m:A"]))).toBe(0);
+    expect(strokeDirection(motor, solvedWith([], ["m:A", "m:B"]))).toBe(0);
   });
 
-  it("oscilador responde às duas entradas", () => {
+  it("motor reversível gira conforme a entrada, sem parar no fim da volta", () => {
     const osc: PlacedComponent = { id: "o", type: "rotaryOscillator", x: 0, y: 0, label: "1A1" };
-    expect(strokeDirection(osc, solvedWith(["o:A"]))).toBe(1);
-    expect(strokeDirection(osc, solvedWith(["o:B"]))).toBe(-1);
+    const forward = solvedWith(["o:A"], ["o:B"]);
+    const backward = solvedWith(["o:B"], ["o:A"]);
+    expect(strokeDirection(osc, forward)).toBe(1);
+    expect(strokeDirection(osc, backward)).toBe(-1);
+
+    const circuit: Circuit = { components: [osc], tubes: [] };
+    const near = stepStrokes(circuit, runtime({ strokes: { o: 0.95 } }), forward, 0.1);
+    expect(near["o"]).toBeCloseTo(0.05);
+    const back = stepStrokes(circuit, runtime({ strokes: { o: 0.05 } }), backward, 0.1);
+    expect(back["o"]).toBeCloseTo(0.95);
+  });
+});
+
+describe("sentido e corte do ar", () => {
+  const place = (id: string, type: ComponentType, extra: Partial<PlacedComponent> = {}) => ({
+    id,
+    type,
+    x: 0,
+    y: 0,
+    label: id,
+    ...extra,
+  });
+  const hose = (from: string, to: string): Circuit["tubes"][number] => {
+    const end = (text: string) => {
+      const [componentId = "", portId = ""] = text.split(":");
+      return { componentId, portId };
+    };
+    return { id: `${from}-${to}`, medium: "pneumatic", from: end(from), to: end(to) };
+  };
+  const source = place("src", "source", { pressure: 0.6 });
+
+  it("a retenção leva pressão de 1 para 2 e bloqueia de 2 para 1", () => {
+    const components = [source, place("r", "checkValve")];
+    const free = solveCircuit({ components, tubes: [hose("src:P", "r:P")] }, runtime());
+    expect(free.pressurized.has("r:A")).toBe(true);
+    const blocked = solveCircuit({ components, tubes: [hose("src:P", "r:A")] }, runtime());
+    expect(blocked.pressurized.has("r:P")).toBe(false);
+  });
+
+  it("a retenção descarrega de 1 para 2 e segura de 2 para 1", () => {
+    const components = [place("e", "exhaust"), place("r", "checkValve")];
+    const free = solveCircuit({ components, tubes: [hose("r:A", "e:R")] }, runtime());
+    expect(free.vented.has("r:P")).toBe(true);
+    const held = solveCircuit({ components, tubes: [hose("r:P", "e:R")] }, runtime());
+    expect(held.vented.has("r:A")).toBe(false);
+  });
+
+  it("a válvula de partida fechada descarrega o comando e abre com o clique", () => {
+    const circuit: Circuit = {
+      components: [source, place("z", "startupValve", { initialOpen: false })],
+      tubes: [hose("src:P", "z:P")],
+    };
+    const closed = solveCircuit(circuit, runtime());
+    expect(closed.vented.has("z:A")).toBe(true);
+    expect(closed.conflicts.size).toBe(0);
+    const open = solveCircuit(circuit, runtime({ signals: { z: true } }));
+    expect(open.pressurized.has("z:A")).toBe(true);
+  });
+
+  it("a 5/3 de centro fechado segura o cilindro no meio do curso", () => {
+    const circuit: Circuit = {
+      components: [
+        source,
+        place("v", "valve53", { actuation: "alavanca", returnType: "alavanca" }),
+        place("c", "cylinderDouble"),
+      ],
+      tubes: [hose("src:P", "v:P"), hose("v:B", "c:A"), hose("v:A", "c:B")],
+    };
+    const half = { strokes: { c: 0.5 } };
+    const stroke = (state: RuntimeState) =>
+      stepStrokes(circuit, state, solveCircuit(circuit, state), 0.1)["c"];
+    expect(stroke(runtime(half))).toBe(0.5);
+    expect(stroke(runtime({ ...half, signals: { v: true } }))).toBeCloseTo(0.6);
+  });
+
+  it("na montagem não há pressão, mas as molas e os roletes ficam no lugar", () => {
+    const basic = solveAtRest(basicCircuit());
+    expect(basic.pressurized.size).toBe(0);
+    const cycle = solveAtRest(automaticCycleCircuit());
+    expect(cycle.actuated["s1"]).toBe(true);
+    expect(cycle.actuated["s2"]).toBe(false);
   });
 });
