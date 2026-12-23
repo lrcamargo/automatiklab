@@ -11,49 +11,60 @@ import {
 
 /** Caminhos do ar, por sentido: `flows` leva a pressão e `drains`, a descarga. */
 interface Adjacency {
-  flows: Map<string, string[]>;
-  drains: Map<string, string[]>;
+  flows: Paths;
+  drains: Paths;
 }
+
+/** Passagens que saem de cada porta, com a abertura de cada uma (1 = livre). */
+type Paths = Map<string, { to: string; opening: number }[]>;
 
 interface NetworkState {
   pressurized: Set<string>;
   vented: Set<string>;
   conflicts: Set<string>;
+  supplyOpening: Map<string, number>;
+  ventOpening: Map<string, number>;
 }
 
-const append = (map: Map<string, string[]>, from: string, to: string) => {
-  const targets = map.get(from);
-  if (targets) targets.push(to);
-  else map.set(from, [to]);
+const append = (paths: Paths, from: string, to: string, opening: number) => {
+  const targets = paths.get(from);
+  if (targets) targets.push({ to, opening });
+  else paths.set(from, [{ to, opening }]);
 };
 
 /** Passagem em um só sentido: o ar vai de `a` para `b` e nunca volta. */
-const linkOneWay = (adjacency: Adjacency, a: string, b: string) => {
-  append(adjacency.flows, a, b);
+const linkOneWay = (adjacency: Adjacency, a: string, b: string, opening = 1) => {
+  append(adjacency.flows, a, b, opening);
   // a descarga é procurada a partir do escape, no sentido contrário ao do ar
-  append(adjacency.drains, b, a);
+  append(adjacency.drains, b, a, opening);
 };
 
-const link = (adjacency: Adjacency, a: string, b: string) => {
-  linkOneWay(adjacency, a, b);
-  linkOneWay(adjacency, b, a);
+const link = (adjacency: Adjacency, a: string, b: string, opening = 1) => {
+  linkOneWay(adjacency, a, b, opening);
+  linkOneWay(adjacency, b, a, opening);
 };
 
-const walk = (paths: Map<string, string[]>, starts: Iterable<string>) => {
-  const visited = new Set<string>();
+/**
+ * Portas alcançadas e a abertura do melhor caminho até cada uma. O trecho mais
+ * fechado limita o caminho; havendo desvio livre, o ar passa por ele.
+ */
+const walk = (paths: Paths, starts: Iterable<string>) => {
+  const openings = new Map<string, number>();
   const queue = [...starts];
-  let index = 0;
+  for (const start of queue) openings.set(start, 1);
 
-  while (index < queue.length) {
-    const node = queue[index++];
-    if (node === undefined || visited.has(node)) continue;
-    visited.add(node);
-    for (const neighbor of paths.get(node) ?? []) {
-      if (!visited.has(neighbor)) queue.push(neighbor);
+  for (const node of queue) {
+    const reached = openings.get(node) ?? 0;
+    for (const { to, opening } of paths.get(node) ?? []) {
+      const next = Math.min(reached, opening);
+      if (next > (openings.get(to) ?? 0)) {
+        openings.set(to, next);
+        queue.push(to);
+      }
     }
   }
 
-  return visited;
+  return openings;
 };
 
 /** A posição inicial vem das propriedades; cada clique na simulação a inverte. */
@@ -74,7 +85,7 @@ const limitSwitchActive = (
 /**
  * Monta o grafo fluídico para uma posição definida das válvulas e resolve
  * alimentação, escape e conflitos. As linhas são ideais nesta etapa: não há
- * perda de carga nem cálculo de vazão.
+ * perda de carga, e só as válvulas de controle de fluxo limitam a passagem.
  */
 function solveNetwork(
   circuit: Circuit,
@@ -241,10 +252,15 @@ function solveNetwork(
         linkOneWay(adjacency, key("P"), key("A"));
         break;
 
-      // reguladoras: passagem direta no modelo booleano
+      // controle de fluxo: não bloqueia, mas limita a velocidade do atuador
       case "throttle":
+        link(adjacency, key("P"), key("A"), comp.restriction ?? 1);
+        break;
+
+      // de 1 para 2 o ar é estrangulado; de 2 para 1 passa livre pela retenção
       case "throttleOneWay":
-        link(adjacency, key("P"), key("A"));
+        linkOneWay(adjacency, key("P"), key("A"), comp.restriction ?? 1);
+        linkOneWay(adjacency, key("A"), key("P"));
         break;
 
       /*
@@ -264,12 +280,14 @@ function solveNetwork(
     }
   }
 
-  const supplied = walk(adjacency.flows, sources);
-  const vented = walk(adjacency.drains, exhausts);
-  const conflicts = new Set([...supplied].filter((node) => vented.has(node)));
-  const pressurized = new Set([...supplied].filter((node) => !vented.has(node)));
+  const supplyOpening = walk(adjacency.flows, sources);
+  const ventOpening = walk(adjacency.drains, exhausts);
+  const supplied = [...supplyOpening.keys()];
+  const vented = new Set(ventOpening.keys());
+  const conflicts = new Set(supplied.filter((node) => vented.has(node)));
+  const pressurized = new Set(supplied.filter((node) => !vented.has(node)));
 
-  return { pressurized, vented, conflicts };
+  return { pressurized, vented, conflicts, supplyOpening, ventOpening };
 }
 
 function nextValvePositions(
@@ -440,6 +458,22 @@ export function stepCounters(
   return { counts, countEdges };
 }
 
+/** Cursos por segundo com a passagem do ar toda livre. */
+const FREE_SPEED = 1;
+
+/**
+ * Abertura que limita o atuador: a menor entre o caminho que alimenta uma
+ * câmara e o que descarrega a outra.
+ */
+function flowOpening(comp: PlacedComponent, solved: SolveResult): number {
+  const openings = ["A", "B"].map((port) => {
+    const key = portKey(comp.id, port);
+    const path = solved.pressurized.has(key) ? solved.supplyOpening : solved.ventOpening;
+    return path.get(key) ?? 1;
+  });
+  return Math.min(...openings);
+}
+
 /** avança a posição dos cilindros com base nas pressões calculadas */
 export function stepStrokes(
   circuit: Circuit,
@@ -448,21 +482,6 @@ export function stepStrokes(
   deltaSeconds: number,
 ): Record<string, number> {
   const next: Record<string, number> = { ...runtime.strokes };
-
-  // reguladoras ligadas ao cilindro limitam a velocidade do curso
-  const restrictionFor = (componentId: string) => {
-    let factor = 1;
-    for (const tube of circuit.tubes) {
-      const ends = [tube.from, tube.to];
-      if (!ends.some((end) => end.componentId === componentId)) continue;
-      const other = ends.find((end) => end.componentId !== componentId);
-      const regulator = circuit.components.find((item) => item.id === other?.componentId);
-      if (regulator?.type === "throttle" || regulator?.type === "throttleOneWay") {
-        factor = Math.min(factor, regulator.restriction ?? 1);
-      }
-    }
-    return factor;
-  };
 
   for (const comp of circuit.components) {
     if (
@@ -474,7 +493,7 @@ export function stepStrokes(
     )
       continue;
     const current = next[comp.id] ?? 0;
-    const speed = (comp.speed ?? 1) * restrictionFor(comp.id) * deltaSeconds;
+    const speed = FREE_SPEED * flowOpening(comp, solved) * deltaSeconds;
     const direction = strokeDirection(comp, solved);
     const position = current + direction * speed;
     // o motor dá voltas; cilindros param no fim do curso

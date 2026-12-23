@@ -49,6 +49,8 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
   editar volta à montagem.
 - O cilindro só se move quando a câmara oposta descarrega, a retenção bloqueia o retorno do ar e a
   válvula de partida, aberta ou fechada com um clique, descarrega o comando quando fecha.
+- A velocidade dos atuadores é ajustada pelas válvulas de controle de fluxo: a bidirecional limita os dois
+  sentidos, e a unidirecional, só de 1 para 2.
 - Pressão em MPa, bar, kPa ou psi, à escolha no painel de propriedades. O arquivo guarda sempre MPa,
   e projetos antigos em bar são convertidos ao abrir.
 - Impressão/PDF somente do circuito, com enquadramento automático e sem cabeçalhos da interface ou do editor.
@@ -63,6 +65,7 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
 ## Limitações conhecidas
 
 - O rolete escamoteável ainda responde só ao clique ([#42](https://github.com/lrcamargo/automatiklab/issues/42)).
+- O controle de fluxo muda a velocidade de forma proporcional à abertura, sem calcular vazão.
 - Vazão, volume e obstrução são gravados no projeto, mas ainda não afetam a simulação
   ([#59](https://github.com/lrcamargo/automatiklab/issues/59)).
 - A montagem exige tela de computador ([#46](https://github.com/lrcamargo/automatiklab/issues/46)).
