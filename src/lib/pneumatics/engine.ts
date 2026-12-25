@@ -1,4 +1,4 @@
-import { hasPneumaticPilot, isDirectionalValve, isSpring, pilotPorts } from "./catalog";
+import { hasMemory, hasPneumaticPilot, isDirectionalValve, isSpring, pilotPorts } from "./catalog";
 import { limitSwitchTarget, sensorReached } from "./circuit";
 import {
   portKey,
@@ -290,6 +290,9 @@ function solveNetwork(
   return { pressurized, vented, conflicts, supplyOpening, ventOpening };
 }
 
+/** Só a válvula sem mola parte da posição escolhida; a mola define as demais. */
+const startsActuated = (comp: PlacedComponent) => hasMemory(comp) && !!comp.initialActuated;
+
 function nextValvePositions(
   circuit: Circuit,
   runtime: RuntimeState,
@@ -301,7 +304,7 @@ function nextValvePositions(
   for (const comp of circuit.components) {
     if (!isDirectionalValve(comp.type)) continue;
 
-    const last = previous[comp.id] ?? runtime.valvePositions[comp.id] ?? false;
+    const last = previous[comp.id] ?? runtime.valvePositions[comp.id] ?? startsActuated(comp);
     const pilots = pilotPorts(comp.type);
     // o rolete do fim de curso age como a mão no botão: empurra enquanto encosta
     const left =
@@ -373,7 +376,7 @@ export function solveCircuit(circuit: Circuit, runtime: RuntimeState): SolveResu
   let actuated: Record<string, boolean> = {};
   for (const comp of circuit.components) {
     if (isDirectionalValve(comp.type)) {
-      actuated[comp.id] = runtime.valvePositions[comp.id] ?? false;
+      actuated[comp.id] = runtime.valvePositions[comp.id] ?? startsActuated(comp);
     }
   }
 

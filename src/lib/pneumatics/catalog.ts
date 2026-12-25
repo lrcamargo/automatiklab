@@ -365,6 +365,15 @@ export const hasPneumaticPilot = (type: ActuationType | undefined) =>
 export const isSpring = (type: ActuationType | undefined) =>
   type === "mola" || type === "centragemMolas";
 
+/** Válvula de duas posições sem mola: guarda a última posição comandada. */
+export const hasMemory = (
+  component: Pick<PlacedComponent, "type" | "actuation" | "returnType">,
+): boolean =>
+  isDirectionalValve(component.type) &&
+  component.type !== "valve53" &&
+  !isSpring(component.actuation) &&
+  !isSpring(component.returnType);
+
 /** Comando que a pessoa aciona clicando na válvula. */
 export const isDirectCommand = (type: ActuationType | undefined) =>
   type !== undefined &&

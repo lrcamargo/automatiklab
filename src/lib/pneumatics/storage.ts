@@ -76,6 +76,7 @@ const componentSchema = z.object({
   returnType: actuationSchema.optional(),
   delay: z.number().finite().optional(),
   restriction: z.number().finite().optional(),
+  initialActuated: z.boolean().optional(),
   preset: z.number().int().min(1).max(99999).optional(),
   springAction: z.enum(["retornoMola", "avancoMola"]).optional(),
   throughRod: z.boolean().optional(),
