@@ -53,7 +53,6 @@ export function basicCircuit(): Circuit {
         x: 246,
         y: 0,
         label: "1A1",
-        speed: 0.8,
       },
       // direcional no meio, pilotada dos dois lados
       {
@@ -146,7 +145,6 @@ export function springReturnCircuit(): Circuit {
         x: 230,
         y: 0,
         label: "1A1",
-        speed: 1,
       },
       {
         id: "v1",
@@ -262,7 +260,6 @@ export function twoCylinderCircuit(): Circuit {
     x,
     y: 0,
     label,
-    speed: 0.8,
   });
   const directional = (id: string, x: number, label: string): PlacedComponent => ({
     id,

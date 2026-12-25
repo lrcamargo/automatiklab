@@ -62,7 +62,6 @@ const componentSchema = z.object({
   y: z.number().finite(),
   label: z.string(),
   momentary: z.boolean().optional(),
-  speed: z.number().finite().optional(),
   targetId: z.string().nullable().optional(),
   trigger: z.enum(["extended", "retracted"]).optional(),
   sensorPosition: z.number().min(0).max(1).optional(),

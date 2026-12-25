@@ -621,21 +621,11 @@ export function PropertiesPanel({
         selected.type === "rotaryOscillator" ||
         selected.type === "rotaryCylinder") && (
         <div>
-          <label className={labelClass} htmlFor="speed">
-            Velocidade de curso ({(selected.speed ?? 1).toFixed(1)}×)
-          </label>
-          <input
-            id="speed"
-            type="range"
-            min={0.2}
-            max={2}
-            step={0.1}
-            value={selected.speed ?? 1}
-            onChange={(event) => onChange({ speed: Number(event.target.value) })}
-            className="w-full accent-[var(--color-primary)]"
-          />
           <p className="mt-1 font-mono text-[11px] text-muted-foreground">
             Curso atual: {Math.round((runtime.strokes[selected.id] ?? 0) * 100)}%
+          </p>
+          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+            Para ajustar a velocidade, instale uma válvula de controle de fluxo na mangueira.
           </p>
         </div>
       )}
@@ -703,7 +693,9 @@ export function PropertiesPanel({
             className="w-full accent-[var(--color-primary)]"
           />
           <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-            A abertura reduz a velocidade dos cilindros ligados a jusante.
+            {selected.type === "throttle"
+              ? "Limita o ar nos dois sentidos. Quanto menor a abertura, mais lento o atuador."
+              : "Limita o ar de 1 para 2; de 2 para 1 a passagem é livre. Para controlar o ar que sai do cilindro, ligue a porta 1 a ele."}
           </p>
         </div>
       )}

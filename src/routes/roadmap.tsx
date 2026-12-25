@@ -36,6 +36,7 @@ const DONE = [
   "Sensores de fim de curso definidos no cilindro, com o ponto do curso de cada um",
   "Exemplos de ciclo automático e de sequência com dois cilindros",
   "Montagem sem pressão, pausa que congela o circuito e botões que atuam enquanto apertados",
+  "Velocidade dos atuadores ajustada pelas válvulas de controle de fluxo, conforme o sentido do ar",
   "Unidade de pressão à escolha (MPa, bar, kPa ou psi) e conversão de projetos antigos",
   "Versionamento SemVer beta, entrega incremental e Biblioteca com miniaturas expansíveis em modal",
 ];

@@ -52,7 +52,7 @@ function circuit(): Circuit {
   return {
     components: [
       { id: "c1", type: "source", x: 0, y: 0, label: "0Z1", pressure: 6 },
-      { id: "c2", type: "cylinderSingle", x: 300, y: 0, label: "1A1", speed: 1 },
+      { id: "c2", type: "cylinderSingle", x: 300, y: 0, label: "1A1" },
     ],
     tubes: [
       {

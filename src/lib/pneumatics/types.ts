@@ -64,8 +64,6 @@ export interface PlacedComponent {
   label: string;
   /** botão pneumático: momentâneo ou trava */
   momentary?: boolean | undefined;
-  /** cilindro: velocidade relativa de avanço (0.2 – 2) */
-  speed?: number | undefined;
   /**
    * Cilindro de simples ação: lado em que a mola trabalha.
    * "retornoMola" = ar na traseira, mola recua (repouso recuado);
@@ -231,6 +229,10 @@ export interface SolveResult {
   conflicts: Set<string>;
   /** posição comutada de cada válvula direcional principal */
   actuated: Record<string, boolean>;
+  /** abertura do caminho que alimenta cada porta (1 = livre) */
+  supplyOpening: Map<string, number>;
+  /** abertura do caminho que descarrega cada porta (1 = livre) */
+  ventOpening: Map<string, number>;
 }
 
 /**

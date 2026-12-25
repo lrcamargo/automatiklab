@@ -320,6 +320,8 @@ describe("variantes de atuador", () => {
     vented: new Set(vented),
     conflicts: new Set(),
     actuated: {},
+    supplyOpening: new Map(),
+    ventOpening: new Map(),
   });
 
   it("cilindro de simples ação com retorno por mola avança com ar em A", () => {

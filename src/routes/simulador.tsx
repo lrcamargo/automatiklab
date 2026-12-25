@@ -357,13 +357,6 @@ function SimulatorPage() {
           : undefined,
       initialOpen: type === "startupValve" ? true : undefined,
       preset: type === "counter" ? 1 : undefined,
-      speed:
-        type.startsWith("cylinder") ||
-        type === "rotaryMotor" ||
-        type === "rotaryOscillator" ||
-        type === "rotaryCylinder"
-          ? 1
-          : undefined,
       springAction: type === "cylinderSingle" ? "retornoMola" : undefined,
       cushioning: type.startsWith("cylinder") ? "nenhum" : undefined,
       delay: type === "valveTimer" ? 2 : undefined,

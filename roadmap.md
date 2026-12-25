@@ -54,6 +54,7 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
 - [x] Corrigir retenção, botão momentâneo, motores, escape bloqueado e válvula de partida.
 - [x] Definir no cilindro os fins de curso que ele aciona e o ponto do curso de cada um (#77).
 - [x] Incluir o exemplo de sequência com dois cilindros (#43).
+- [x] Ajustar a velocidade dos atuadores só pelas válvulas de controle de fluxo, conforme o sentido do ar (#78).
 - [ ] Aprovação final dos símbolos redesenhados e referência para a válvula de partida (#52).
 - [ ] Melhorar a operação em telas pequenas e dispositivos por toque.
 
@@ -77,7 +78,6 @@ O detalhamento e o andamento de cada item ficam nas [issues](https://github.com/
 - [ ] Atividades guiadas com critérios de correção automática e modo de falhas.
 - [ ] Domínio elétrico para eletropneumática e integração futura com CLP.
 - [ ] Modelo físico quantitativo de pressão, vazão, volume, força, carga, consumo e perdas.
-- [ ] Fazer reguladoras de fluxo alterarem o tempo e a velocidade dos atuadores conforme o sentido.
 - [ ] Distinguir quantitativamente escape direto e silenciador por ruído e resistência ao fluxo.
 - [ ] Modo opcional de cores técnicas ANSI para alimentação, pilotagem, restrição, escape e drenagem.
 - [ ] Validações em níveis: erro, advertência e recomendação didática.
