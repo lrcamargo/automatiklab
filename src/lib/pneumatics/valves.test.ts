@@ -86,6 +86,25 @@ describe("pilotos 12 e 14", () => {
     }
   });
 
+  it("sem mola, parte da posição escolhida até receber um comando", () => {
+    const left = { initialActuated: true };
+    expect(outputs(piloted("valve52", []))).toBe("A");
+    expect(outputs(piloted("valve52", [], left))).toBe("B");
+    expect(outputs(piloted("valve42", [], left))).toBe("B");
+    expect(outputs(piloted("valve32", [], left))).toBe("A");
+    // o comando e a posição memorizada valem mais que a inicial
+    expect(outputs(piloted("valve52", ["12"], left))).toBe("A");
+    expect(outputs(piloted("valve52", [], left), runtime({ valvePositions: { v: false } }))).toBe(
+      "A",
+    );
+  });
+
+  it("com mola ou centro fechado, a posição inicial não tem efeito", () => {
+    const left = { initialActuated: true };
+    expect(outputs(piloted("valve52", [], { ...left, returnType: "mola" }))).toBe("A");
+    expect(outputs(piloted("valve53", [], left))).toBe("");
+  });
+
   it("5/3 volta ao centro sem sinal e com os dois sinais", () => {
     const wasLeft = runtime({ valvePositions: { v: true } });
     expect(outputs(piloted("valve53", []), wasLeft)).toBe("");

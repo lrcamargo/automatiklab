@@ -49,6 +49,7 @@ issues com a etiqueta `retroativo` registram entregas anteriores a esse fluxo.
   editar volta à montagem.
 - O cilindro só se move quando a câmara oposta descarrega, a retenção bloqueia o retorno do ar e a
   válvula de partida, aberta ou fechada com um clique, descarrega o comando quando fecha.
+- Válvulas sem mola têm a posição inicial definida no painel e a mantêm até receber o primeiro comando.
 - A velocidade dos atuadores é ajustada pelas válvulas de controle de fluxo: a bidirecional limita os dois
   sentidos, e a unidirecional, só de 1 para 2.
 - Pressão em MPa, bar, kPa ou psi, à escolha no painel de propriedades. O arquivo guarda sempre MPa,

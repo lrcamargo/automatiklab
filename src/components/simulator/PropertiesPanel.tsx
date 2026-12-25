@@ -1,4 +1,10 @@
-import { CATALOG, hasPneumaticPilot, isDirectionalValve, isSpring } from "@/lib/pneumatics/catalog";
+import {
+  CATALOG,
+  hasMemory,
+  hasPneumaticPilot,
+  isDirectionalValve,
+  isSpring,
+} from "@/lib/pneumatics/catalog";
 import {
   MAX_PRESSURE,
   MIN_PRESSURE,
@@ -472,6 +478,35 @@ export function PropertiesPanel({
             </select>
           </div>
         </>
+      )}
+
+      {hasMemory(selected) && (
+        <div>
+          <label className={labelClass} htmlFor="initialPosition">
+            Posição ao iniciar
+          </label>
+          <select
+            id="initialPosition"
+            className={fieldClass}
+            value={selected.initialActuated ? "left" : "right"}
+            onChange={(event) => onChange({ initialActuated: event.target.value === "left" })}
+          >
+            {selected.type === "valve32" ? (
+              <>
+                <option value="right">Ligando 2 a 3 (sem ar na saída)</option>
+                <option value="left">Ligando 1 a 2 (com ar na saída)</option>
+              </>
+            ) : (
+              <>
+                <option value="right">Ligando 1 a 2</option>
+                <option value="left">Ligando 1 a 4</option>
+              </>
+            )}
+          </select>
+          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+            Sem mola, a válvula fica nessa posição até receber o primeiro comando.
+          </p>
+        </div>
       )}
 
       {isDirectionalValve(selected.type) &&

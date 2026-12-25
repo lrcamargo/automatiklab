@@ -104,6 +104,8 @@ export interface PlacedComponent {
   actuation?: ActuationType | undefined;
   /** válvula: tipo de retorno / acionamento do lado direito */
   returnType?: ActuationType | undefined;
+  /** válvula sem mola: posição ao iniciar; true usa o quadro da esquerda */
+  initialActuated?: boolean | undefined;
   /** temporizadora: retardo em segundos entre o sinal em 12 e a saída 2 */
   delay?: number | undefined;
   /** reguladora de fluxo: abertura de 0,05 a 1 (1 = totalmente aberta) */
